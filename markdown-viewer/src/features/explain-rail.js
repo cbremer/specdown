@@ -5,6 +5,7 @@ import { state } from '../core/state.js';
 import {
   askExplain,
   explainAvailable,
+  explainFailureMessage,
   explainUnavailableReason,
 } from '../platform/explain-provider.js';
 import { copyToClipboard } from './code-copy.js';
@@ -531,14 +532,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         if (nearEnd) thread.scrollTop = thread.scrollHeight;
       } catch (error) {
         if (!request.signal.aborted && !disposed)
-          failed(
-            error instanceof Error &&
-              /matched to the document|linked to this source/.test(
-                error.message
-              )
-              ? 'This answer couldn’t be matched to the document.'
-              : 'The on-device explanation could not be completed. Try again.'
-          );
+          failed(explainFailureMessage(error));
       } finally {
         if (pending === request) {
           pending = null;

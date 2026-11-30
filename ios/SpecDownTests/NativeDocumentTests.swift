@@ -20,8 +20,8 @@ final class NativeDocumentTests: XCTestCase {
         UserDefaults.standard.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: fixture)
     }
-    private func host(_ bridge: WebBridge) async throws -> WKWebView {
-        let controller = UIHostingController(rootView: WebView(bridge: bridge, layoutMode: "phone"))
+    private func host(_ bridge: WebBridge, layoutMode: String = "phone", initialURL: URL? = nil) async throws -> WKWebView {
+        let controller = UIHostingController(rootView: WebView(bridge: bridge, layoutMode: layoutMode))
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
         let window = UIWindow(windowScene: scene)
         window.frame = scene.coordinateSpace.bounds
@@ -30,11 +30,15 @@ final class NativeDocumentTests: XCTestCase {
         retainedWindow = window
         try await wait("WebView attached") { bridge.webView?.window != nil }
         let web = bridge.webView!
+        if let initialURL {
+            bridge.pageWillLoad()
+            web.load(URLRequest(url: initialURL))
+        }
         try await wait("JS bridge loaded") { (try? await web.evaluateJavaScript("typeof window.loadFileContent === 'function'")) as? Bool == true }
         return web
     }
-    private func wait(_ label: String = "condition", _ condition: @escaping () async -> Bool) async throws {
-        for _ in 0..<300 {
+    private func wait(_ label: String = "condition", seconds: Int = 30, _ condition: @escaping () async -> Bool) async throws {
+        for _ in 0..<(seconds * 10) {
             if await condition() { return }
             try await Task.sleep(nanoseconds: 100_000_000)
         }
@@ -81,6 +85,104 @@ final class NativeDocumentTests: XCTestCase {
         bridge.pageWillLoad()
         XCTAssertFalse(bridge.readerMenuAvailable)
         XCTAssertFalse(bridge.readerMenuHasSelection)
+    }
+
+    // TEST_RUNNER_SPECDOWN_LIVE_READER=1 opts in to real, device-dependent model generation.
+    func testLiveDiagramShowcaseExplainAndFollowCitation() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SPECDOWN_LIVE_READER"] == "1",
+                          "Requires an explicit on-device model test.")
+        let bridge = WebBridge(defaults: UserDefaults(suiteName: suite)!)
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.setURLSchemeHandler(BundleSchemeHandler(), forURLScheme: BundleSchemeHandler.scheme)
+        config.userContentController.add(bridge, name: "specdown")
+        config.userContentController.addUserScript(WKUserScript(
+            source: "window.iosNative = true; window.specdownAppChannel = 'development';",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        bridge.webView = WKWebView(frame: .zero, configuration: config)
+        defer { config.userContentController.removeScriptMessageHandler(forName: "specdown") }
+        let mode = UIDevice.current.userInterfaceIdiom == .pad ? "pad" : "phone"
+        let web = try await host(bridge, layoutMode: mode, initialURL: XCTUnwrap(BundleSchemeHandler.indexURL))
+        _ = try await web.evaluateJavaScript("document.getElementById('open-sample-mermaid').click()")
+        try await wait("bundled Diagram Showcase ready") {
+            guard bridge.currentDocumentName == "diagram-showcase.md", bridge.readerMenuAvailable else { return false }
+            return (try? await web.evaluateJavaScript("!!document.querySelector('#markdown-content .diagram-wrapper svg')")) as? Bool == true
+        }
+        _ = try await web.evaluateJavaScript("""
+            (() => {
+                const phone = document.getElementById('ios-more-button').getClientRects().length > 0;
+                document.querySelector(phone ? '#ios-more-button' : '#overflow-toggle').click();
+                const explain = document.querySelector(phone ? '#ios-explain' : '[data-reader-action="explain"]');
+                if (!explain?.getClientRects().length) throw Error('Explain missing from More actions');
+                explain.click();
+            })()
+            """)
+        try await verifyLiveExplainCitation(web, scope: "newly opened Diagram Showcase")
+        _ = try await web.evaluateJavaScript("""
+            (() => {
+                document.querySelector('[aria-label="Back to answer"]:not([hidden])')?.click();
+                const picker = document.getElementById('explain-scope');
+                const flowchart = Array.from(picker.options).find(o => o.text.startsWith('Diagram · 1. Flowchart'));
+                picker.value = flowchart.value;
+                picker.dispatchEvent(new Event('change', {bubbles:true}));
+            })()
+            """)
+        try await verifyLiveExplainCitation(web, scope: "first flowchart")
+    }
+
+    private func verifyLiveExplainCitation(_ web: WKWebView, scope: String) async throws {
+        // Capture only the status of the current turn; probes use the packaged public fixture.
+        let status = """
+            (() => {
+                const rail = document.getElementById('explain-rail');
+                const reason = rail.querySelector('.explain-capability:not([hidden]) p')?.textContent;
+                if (reason) return 'Unavailable: ' + reason;
+                const turn = rail.querySelector('.explain-turn:last-child');
+                if (turn?.querySelector('.explain-retry')) return turn.querySelector('.sd-turn-status').textContent;
+                if (turn?.querySelector('.explain-answer')) return 'answered';
+                return '';
+            })()
+            """
+        var outcome = ""
+        try await wait("live Explain response for \(scope)", seconds: 130) {
+            outcome = (try? await web.evaluateJavaScript(status)) as? String ?? ""
+            return !outcome.isEmpty
+        }
+        if outcome.hasPrefix("Unavailable: ") { throw XCTSkip(outcome) }
+        guard outcome == "answered" else { return XCTFail("\(scope): \(outcome)") }
+        let sampleEvidence = try await web.evaluateJavaScript("""
+            (() => {
+                const turn = document.querySelector('#explain-rail .explain-turn:last-child');
+                return [document.querySelector('#explain-scope option:checked')?.textContent,
+                        turn.querySelector('.explain-answer')?.textContent,
+                        turn.querySelector('.explain-quote')?.textContent].join('\\n');
+            })()
+            """)
+        let evidence = XCTAttachment(string: try XCTUnwrap(sampleEvidence as? String))
+        evidence.name = "\(scope) - public sample answer and first citation"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+        func attachSnapshot(_ step: String) async throws {
+            let attachment = XCTAttachment(image: try await web.takeSnapshot(configuration: nil))
+            attachment.name = "\(scope) - \(step)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        try await attachSnapshot("answer")
+        let matches = try await web.evaluateJavaScript("""
+            (() => {
+                const turn = document.querySelector('#explain-rail .explain-turn:last-child');
+                const expected = turn.querySelector('.explain-quote')?.textContent.trim();
+                if (!expected) return false;
+                turn.querySelector('.sd-cite').click();
+                const mark = document.querySelector('[role="dialog"] mark.citation-reveal');
+                const actual = (mark?.textContent ?? String(getSelection())).trim();
+                return expected === actual;
+            })()
+            """)
+        XCTAssertEqual(matches as? Bool, true, "\(scope) must link to the exact passage or diagram source line.")
+        try await attachSnapshot("cited source")
+        _ = try await web.evaluateJavaScript("document.querySelector('mark.citation-reveal')?.closest('[role=dialog]')?.querySelector('.sd-modal-close')?.click()")
     }
 
     func testSourceEditingSaveConflictAndDraftPreview() async throws {

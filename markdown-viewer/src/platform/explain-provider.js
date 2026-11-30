@@ -11,6 +11,44 @@ import {
 /** @type {Map<string, (reply: NativeExplainReply) => void>} */
 const pendingIOSExplain = new Map();
 
+// Only messages defined by the reader may be shown. A bridge exception can
+// contain implementation details or text from the document.
+const explainPublicErrors = new Set([
+  'The explanation could not be verified against the selected sources. Try again.',
+  'This answer couldn’t be matched to the document.',
+  'The local answer could not be verified.',
+  'The selected source or conversation exceeds the limits for a local explanation. Try a shorter selection.',
+  'The source and conversation exceed the model’s context window. Select a shorter passage.',
+  'The on-device model does not support this language.',
+  'The on-device model could not complete this explanation. Try a shorter passage or a new question.',
+  'The on-device model timed out.',
+  'The local explanation timed out.',
+  'This device does not support Apple Intelligence.',
+  'Enable Apple Intelligence in Settings to use local explanations.',
+  'The on-device model is getting ready. Try again after its download completes.',
+  'The on-device language model is currently unavailable.',
+  'Local explanations require iOS, iPadOS or macOS 26 or later.',
+  "This build does not include Apple's on-device language model.",
+  'On-device explanations are unavailable.',
+  'Local explanations are unavailable.',
+  'The local Mac reader is unavailable.',
+  'An explanation is already in progress.',
+]);
+
+/** @param {unknown} error */
+export function explainFailureMessage(error) {
+  const message =
+    error instanceof Error
+      ? error.message.replace(
+          /^Error invoking remote method 'ask-explain': Error: /,
+          ''
+        )
+      : '';
+  return explainPublicErrors.has(message)
+    ? message
+    : 'The on-device explanation could not be completed. Try again.';
+}
+
 /** @param {'explainAvailable'|'askExplain'} action
  * @param {{requestId:string} | NativeExplainRequest} data
  * @param {AbortSignal} [signal]
