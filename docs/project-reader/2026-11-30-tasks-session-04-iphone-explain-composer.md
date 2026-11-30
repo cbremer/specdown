@@ -19,3 +19,5 @@ The browser regression passed with a simulated native bridge and model reply. It
 In the iPhone 17 Pro simulator, the production viewer kept the entire input and Send button above the open software keyboard in portrait and landscape. Pressing Send started a follow-up, and closing Explain restored the document actions.
 
 The physical iPhone reported SpecDown Dev 1.0.5 (260) after installation. An on-device capture of the first flowchart answer shows the full follow-up field, Send button and disclosure with the keyboard closed.
+
+On a physical iPhone 17 Pro Max, the test entered “Where does the user's HTTPS request go first?” and activated Send. The on-device model answered that it goes to the load balancer first. Opening the citation selected the exact flowchart edge from User to Load Balancer. The question field and Send were fully visible in this run. The physical test used programmatic input and did not present the software keyboard. The live regression checks the keyboard boundary whenever UIKit reports that the keyboard covers the window.

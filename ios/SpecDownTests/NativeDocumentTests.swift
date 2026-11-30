@@ -141,30 +141,31 @@ final class NativeDocumentTests: XCTestCase {
 
     private func submitLiveFlowchartFollowUp(_ web: WKWebView) async throws {
         _ = try await web.evaluateJavaScript("document.querySelector('[aria-label=\"Back to answer\"]:not([hidden])')?.click()")
-        let visibleControls = """
-            (() => {
+        func controlsVisible(above bottomInWebView: CGFloat) async -> Bool {
+            let result = try? await web.callAsyncJavaScript("""
                 const viewport = window.visualViewport;
                 const toolbar = document.getElementById('ios-action-bar');
                 const bar = toolbar.getBoundingClientRect();
                 const barPaints = bar.height > 0 && getComputedStyle(toolbar).visibility === 'visible';
                 const rail = document.getElementById('side-rail');
-                const bottom = viewport.offsetTop + viewport.height - parseFloat(getComputedStyle(rail).paddingBottom);
+                const padding = parseFloat(getComputedStyle(rail).paddingBottom);
+                const bottom = viewport.offsetTop + Math.min(viewport.height - padding, nativeBottom / viewport.scale);
                 return ['#explain-question', '.sd-composer-send'].every(selector => {
                     const control = rail.querySelector(selector);
                     const rect = control.getBoundingClientRect();
                     const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
                     // An inert toolbar can cover the control while hit-testing through to it.
                     return rect.width > 0 && rect.height > 0 && rect.top >= viewport.offsetTop - 1 &&
-                        rect.bottom <= bottom + 1 && (!barPaints || rect.bottom <= bar.top + 1) &&
-                        control.contains(hit);
+                        rect.bottom <= bottom + 1 && rect.left >= viewport.offsetLeft - 1 &&
+                        rect.right <= viewport.offsetLeft + viewport.width + 1 &&
+                        (!barPaints || rect.bottom <= bar.top + 1) && control.contains(hit);
                 });
-            })()
-            """
-        try await wait("follow-up field and Send visible above phone actions") {
-            (try? await web.evaluateJavaScript(visibleControls)) as? Bool == true
+                """, arguments: ["nativeBottom": Double(bottomInWebView)], in: nil, contentWorld: .page)
+            return result as? Bool == true
         }
-        let height = try await web.evaluateJavaScript("window.visualViewport.height") as? Double
-        let closedHeight = try XCTUnwrap(height)
+        try await wait("follow-up field and Send visible above phone actions") {
+            await controlsVisible(above: web.bounds.height)
+        }
         func capture(_ state: String) async throws {
             let screenshot = XCTAttachment(image: try await web.takeSnapshot(configuration: nil))
             screenshot.name = "Flowchart follow-up \(state)"
@@ -173,40 +174,32 @@ final class NativeDocumentTests: XCTestCase {
         }
         try await capture("before typing")
         let question = "Where does the user's HTTPS request go first?"
+        let window = try XCTUnwrap(web.window)
+        let keyboardGuide = window.keyboardLayoutGuide
+        keyboardGuide.followsUndockedKeyboard = true
+        let keyboardShown = XCTNSNotificationExpectation(name: UIResponder.keyboardDidShowNotification)
         _ = try await web.evaluateJavaScript("document.getElementById('explain-question').focus()")
         _ = try await web.callAsyncJavaScript("""
             const input = document.getElementById('explain-question');
             input.value = question;
             input.dispatchEvent(new Event('input', { bubbles: true }));
             """, arguments: ["question": question], in: nil, contentWorld: .page)
-        do {
-            try await wait("visible software keyboard and enabled follow-up controls", seconds: 10) {
-                let ready = try? await web.evaluateJavaScript("""
-                    document.activeElement.id === 'explain-question' &&
-                    !document.querySelector('.sd-composer-send').disabled &&
-                    visualViewport.height < \(closedHeight) - 60 && \(visibleControls)
-                    """)
-                return ready as? Bool == true
-            }
-        } catch {
-            let measurements = try await web.evaluateJavaScript("""
-                (() => {
-                    const geometry = {};
-                    for (const selector of ['#side-rail', '#ios-action-bar', '#explain-question', '.sd-composer-send']) {
-                        const el = document.querySelector(selector), r = el.getBoundingClientRect();
-                        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-                        geometry[selector] = [r.x, r.y, r.width, r.height, getComputedStyle(el).visibility,
-                                              hit?.tagName, hit?.className];
-                    }
-                    return JSON.stringify({geometry, viewport: [visualViewport.height, visualViewport.offsetTop],
-                        active: document.activeElement.id, disabled: document.querySelector('.sd-composer-send').disabled});
-                })()
-                """) as? String ?? "unavailable"
-            print("Follow-up geometry before focus height=\(closedHeight), after focus \(measurements)")
-            try await capture("keyboard check failed")
-            throw error
+        // WebKit may focus a field without presenting the software keyboard.
+        _ = await XCTWaiter.fulfillment(of: [keyboardShown], timeout: 2)
+        window.layoutIfNeeded()
+        let keyboardFrame = keyboardGuide.layoutFrame
+        let keyboardVisible = keyboardFrame.intersection(window.safeAreaLayoutGuide.layoutFrame).height > 1
+        let bottomInWebView = keyboardVisible ? web.convert(keyboardFrame, from: window).minY - web.bounds.minY : web.bounds.height
+        let keyboardState = keyboardVisible ? "UIKit keyboard visible at y=\(bottomInWebView)" : "no UIKit keyboard covering the content"
+        print("Flowchart follow-up, \(keyboardState)")
+        try await wait("focused field and enabled Send within visible bounds (\(keyboardState))") {
+            let ready = try? await web.evaluateJavaScript("""
+                document.activeElement.id === 'explain-question' && !document.querySelector('.sd-composer-send').disabled
+                """)
+            guard ready as? Bool == true else { return false }
+            return await controlsVisible(above: bottomInWebView)
         }
-        try await capture("ready to send")
+        try await capture("ready to send (\(keyboardState))")
         let submitted = try await web.callAsyncJavaScript("""
             const button = document.querySelector('.sd-composer-send');
             const rect = button.getBoundingClientRect();
