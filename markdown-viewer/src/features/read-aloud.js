@@ -6,6 +6,7 @@ import { iconSvg } from '../core/icons.js';
 import { setBrandNarrationProgress } from '../core/brand-moments.js';
 import { speakReaderUtterance } from '../platform/speech.js';
 import { showToast } from './toast.js';
+import { sideRailCompact } from './side-rail.js';
 // @ts-expect-error -- Vite stylesheet import
 import './read-aloud.css';
 
@@ -714,14 +715,13 @@ function readerCreateControls() {
   const pane = document.getElementById('markdown-content');
   const actionBar = document.getElementById('ios-action-bar');
   host?.append(anchor);
-  const compact = window.matchMedia?.('(max-width: 699.98px)');
   const chip = /** @type {HTMLButtonElement|null} */ (
     document.getElementById('rail-playback-chip')
   );
   chip?.addEventListener('click', () => readAloudToggle(), options);
   function layout() {
     const compactRail =
-      !!compact?.matches && document.body.classList.contains('side-rail-open');
+      sideRailCompact() && document.body.classList.contains('side-rail-open');
     if (chip) chip.hidden = !compactRail;
     bar.hidden = compactRail;
     if (compactRail || !host || !pane) return;
@@ -738,7 +738,7 @@ function readerCreateControls() {
       height: Math.max(0, Math.min(rect.bottom, actionTop) - rect.top) + 'px',
     });
   }
-  compact?.addEventListener?.('change', layout, options);
+  document.addEventListener('specdown-ios-layout-change', layout, options);
   document.addEventListener('specdown-rail-change', layout, options);
   window.addEventListener('resize', layout, options);
   const observer =
