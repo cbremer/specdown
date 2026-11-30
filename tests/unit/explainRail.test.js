@@ -196,6 +196,29 @@ describe('Explain rail', () => {
     expect(askExplain.mock.lastCall[0].history).toEqual([]);
   });
 
+  it('shows the citation failure, hides unexpected error details and retries the same source', async () => {
+    const citationError =
+      'The explanation could not be verified against the selected sources. Try again.';
+    askExplain
+      .mockRejectedValueOnce(new Error(citationError))
+      .mockRejectedValueOnce(new Error('Private document contents'));
+    openExplainRail(range);
+    await settle();
+    const status = () =>
+      rail().querySelector('.explain-response .sd-turn-status');
+    expect(status().textContent).toBe(citationError);
+    button('Retry').click();
+    await settle();
+    expect(status().textContent).toBe(
+      'The on-device explanation could not be completed. Try again.'
+    );
+    expect(rail().textContent).not.toContain('Private document contents');
+    button('Retry').click();
+    await settle();
+    expect(askExplain.mock.lastCall[0]).toEqual(askExplain.mock.calls[0][0]);
+    expect(rail().querySelector('.sd-cite')).not.toBeNull();
+  });
+
   it('returns from a compact citation and restores selection, scroll and focus on Escape', async () => {
     compact = true;
     reader.scrollTop = 57;

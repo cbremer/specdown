@@ -29,6 +29,20 @@ final class ReaderExplanationTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(result["text"] as? String).contains("retried"))
     }
 
+    func testOverviewCitesTheRightOccurrenceAndRejectsAnyUngroundedClaim() throws {
+        let input = try XCTUnwrap(ReaderExplanationInput(["excerpts": [
+            ["id": "success-branch", "text": "Record outcome"],
+            ["id": "timeout-branch", "text": "Record outcome"]
+        ]]))
+        let claim = ReaderExplanationInput.Claim(sources: ["P2"], explanation: "The timeout is recorded.")
+        XCTAssertEqual(input.overview(claims: [claim])["sourceIds"] as? [String], ["timeout-branch"])
+        for invalid in [[], ["P3"], ["P2", "invented"]] {
+            let result = input.overview(claims: [claim, .init(sources: invalid, explanation: "Another claim.")])
+            XCTAssertNotNil(result["error"])
+            XCTAssertNil(result["text"])
+        }
+    }
+
     func testInputBoundsUseRendererUTF16Lengths() {
         let atLimit = String(repeating: "🧭", count: 500)
         let six = (1...6).map { ["id": String($0), "text": atLimit] }

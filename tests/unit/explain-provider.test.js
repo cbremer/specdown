@@ -61,3 +61,33 @@ it('cancels a pending iOS request and ignores its late answer', async () => {
   window.specdownExplainResult(nextId, { text: 'Twice.', sourceIds: ['b1'] });
   await expect(next).resolves.toEqual({ text: 'Twice.', sourceIds: ['b1'] });
 });
+
+it.each([
+  'The source and conversation exceed the model’s context window. Select a shorter passage.',
+  'The selected source or conversation exceeds the limits for a local explanation. Try a shorter selection.',
+  'The on-device model does not support this language.',
+  'The on-device model timed out.',
+  'The on-device model is getting ready. Try again after its download completes.',
+])('keeps the app-defined iOS explanation failure: %s', async (message) => {
+  window.iosNative = true;
+  window.webkit = {
+    messageHandlers: {
+      specdown: {
+        postMessage: ({ data }) =>
+          window.specdownExplainResult(data.requestId, { error: message }),
+      },
+    },
+  };
+  await expect(
+    askExplain(input, new AbortController().signal).catch(explainFailureMessage)
+  ).resolves.toBe(message);
+});
+
+it('recognizes only exact public messages inside the Electron request error', () => {
+  const prefix = "Error invoking remote method 'ask-explain': Error: ";
+  const known = 'The local explanation timed out.';
+  expect(explainFailureMessage(new Error(prefix + known))).toBe(known);
+  expect(
+    explainFailureMessage(new Error(prefix + known + ' Debug details'))
+  ).toBe('The on-device explanation could not be completed. Try again.');
+});
