@@ -1964,6 +1964,10 @@ mark.search-highlight-current {
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
 }
 
+.side-rail-open .ios-action-bar[inert] {
+  visibility: hidden;
+}
+
 [data-theme='dark'] .ios-action-bar {
   background: rgba(26, 26, 26, 0.96);
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3);
@@ -3374,19 +3378,23 @@ mark.search-highlight-current {
   cursor: pointer;
 }
 
+.sd-rail[data-compact] {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  z-index: var(--z-rail);
+  border-left: none;
+}
+.sd-rail[data-compact] .sd-rail-resize {
+  display: none;
+}
+.sd-rail[data-compact] :is(.sd-rail-tab, .sd-composer-send) {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
 @media (max-width: 699.98px) {
-  .sd-rail {
-    position: fixed;
-    inset: 0 0 0 auto;
-    width: 100%;
-    max-width: none;
-    min-width: 0;
-    z-index: var(--z-rail);
-    border-left: none;
-  }
-  .sd-rail-resize {
-    display: none;
-  }
   .sd-transport {
     left: var(--space-3);
     right: var(--space-3);
@@ -3394,9 +3402,7 @@ mark.search-highlight-current {
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
   }
   .sd-transport-button,
-  .sd-transport-pill,
-  .sd-rail-tab,
-  .sd-composer-send {
+  .sd-transport-pill {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }

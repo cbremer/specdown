@@ -17,7 +17,8 @@
 - Persist the width per device under `specdown.railWidth`. Double-clicking the handle restores 360px.
 - The handle is a `role="separator"` with `aria-orientation="vertical"`, `aria-valuemin`, `aria-valuemax` and `aria-valuenow`. Left/Right move it 16px; Home/End jump to min/max.
 - The document pane shrinks; it never goes under ~480px. If it would, cap the rail.
-- **Under 700px** (iPhone, narrow iPad Split View, small windows): the rail fills the window from the trailing edge at `z-rail`. No resize handle.
+- The native phone layout uses the compact rail in portrait and landscape. Other layouts switch to compact below 700px. A wide iPad in the tablet layout keeps the docked rail.
+- The compact rail fills the visible viewport at `z-rail`, follows the software keyboard and respects safe-area insets. Hide the resize handle. Hide the phone’s document action bar until the rail closes, including when a reader follows a citation.
 
 ## Behaviour
 
@@ -25,12 +26,12 @@
 - Switching tabs keeps each tab's state (thread, scroll position, draft text).
 - Tabs follow the ARIA tabs pattern: `role="tablist"`, arrow keys move between tabs, and each panel is `role="tabpanel"`.
 - Escape or the close pill closes the rail and restores focus to the opener, plus the reading position and selection.
-- It's a side panel, not a modal: no scrim, no focus trap on wide screens. Under 700px it traps focus like a Sheet.
+- The docked rail leaves the document available and the compact rail traps focus like a Sheet.
 - Open and close slide 200ms from the trailing edge. Reduced motion: no slide.
 
 ## Compact playback chip
 
-Under 700px the rail covers the document, so the Read aloud transport is hidden while the rail is open. The header shows `.sd-rail-playback-chip` instead:
+In compact mode the rail covers the document and hides the Read aloud transport. Its header shows `.sd-rail-playback-chip` while the rail is open.
 
 - While playing: a pause icon and "Reading". Tap to pause.
 - While paused: a play icon and "Paused". Tap to resume.

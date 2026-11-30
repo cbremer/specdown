@@ -20,8 +20,10 @@ final class NativeDocumentTests: XCTestCase {
         UserDefaults.standard.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: fixture)
     }
-    private func host(_ bridge: WebBridge, layoutMode: String = "phone", initialURL: URL? = nil) async throws -> WKWebView {
-        let controller = UIHostingController(rootView: WebView(bridge: bridge, layoutMode: layoutMode))
+    private func host(_ bridge: WebBridge, layoutMode: String = "phone", initialURL: URL? = nil,
+                      ignoringContainerEdges: Edge.Set = []) async throws -> WKWebView {
+        let controller = UIHostingController(rootView: WebView(bridge: bridge, layoutMode: layoutMode)
+            .ignoresSafeArea(.container, edges: ignoringContainerEdges))
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
         let window = UIWindow(windowScene: scene)
         window.frame = scene.coordinateSpace.bounds
@@ -99,10 +101,13 @@ final class NativeDocumentTests: XCTestCase {
         config.userContentController.addUserScript(WKUserScript(
             source: "window.iosNative = true; window.specdownAppChannel = 'development';",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        bridge.webView = WKWebView(frame: .zero, configuration: config)
+        let readerWebView = SafeAreaWebView(frame: .zero, configuration: config)
+        readerWebView.scrollView.contentInsetAdjustmentBehavior = .never
+        bridge.webView = readerWebView
         defer { config.userContentController.removeScriptMessageHandler(forName: "specdown") }
         let mode = UIDevice.current.userInterfaceIdiom == .pad ? "pad" : "phone"
-        let web = try await host(bridge, layoutMode: mode, initialURL: XCTUnwrap(BundleSchemeHandler.indexURL))
+        let web = try await host(bridge, layoutMode: mode, initialURL: XCTUnwrap(BundleSchemeHandler.indexURL),
+                                 ignoringContainerEdges: .bottom)
         _ = try await web.evaluateJavaScript("document.getElementById('open-sample-mermaid').click()")
         try await wait("bundled Diagram Showcase ready") {
             guard bridge.currentDocumentName == "diagram-showcase.md", bridge.readerMenuAvailable else { return false }
@@ -128,6 +133,88 @@ final class NativeDocumentTests: XCTestCase {
             })()
             """)
         try await verifyLiveExplainCitation(web, scope: "first flowchart")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            try await submitLiveFlowchartFollowUp(web)
+            try await verifyLiveExplainCitation(web, scope: "flowchart follow-up")
+        }
+    }
+
+    private func submitLiveFlowchartFollowUp(_ web: WKWebView) async throws {
+        _ = try await web.evaluateJavaScript("document.querySelector('[aria-label=\"Back to answer\"]:not([hidden])')?.click()")
+        let visibleControls = """
+            (() => {
+                const viewport = window.visualViewport;
+                const toolbar = document.getElementById('ios-action-bar');
+                const bar = toolbar.getBoundingClientRect();
+                const barPaints = bar.height > 0 && getComputedStyle(toolbar).visibility === 'visible';
+                const rail = document.getElementById('side-rail');
+                const bottom = viewport.offsetTop + viewport.height - parseFloat(getComputedStyle(rail).paddingBottom);
+                return ['#explain-question', '.sd-composer-send'].every(selector => {
+                    const control = rail.querySelector(selector);
+                    const rect = control.getBoundingClientRect();
+                    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+                    // An inert toolbar can cover the control while hit-testing through to it.
+                    return rect.width > 0 && rect.height > 0 && rect.top >= viewport.offsetTop - 1 &&
+                        rect.bottom <= bottom + 1 && (!barPaints || rect.bottom <= bar.top + 1) &&
+                        control.contains(hit);
+                });
+            })()
+            """
+        try await wait("follow-up field and Send visible above phone actions") {
+            (try? await web.evaluateJavaScript(visibleControls)) as? Bool == true
+        }
+        let height = try await web.evaluateJavaScript("window.visualViewport.height") as? Double
+        let closedHeight = try XCTUnwrap(height)
+        func capture(_ state: String) async throws {
+            let screenshot = XCTAttachment(image: try await web.takeSnapshot(configuration: nil))
+            screenshot.name = "Flowchart follow-up \(state)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+        }
+        try await capture("before typing")
+        let question = "Where does the user's HTTPS request go first?"
+        _ = try await web.evaluateJavaScript("document.getElementById('explain-question').focus()")
+        _ = try await web.callAsyncJavaScript("""
+            const input = document.getElementById('explain-question');
+            input.value = question;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            """, arguments: ["question": question], in: nil, contentWorld: .page)
+        do {
+            try await wait("visible software keyboard and enabled follow-up controls", seconds: 10) {
+                let ready = try? await web.evaluateJavaScript("""
+                    document.activeElement.id === 'explain-question' &&
+                    !document.querySelector('.sd-composer-send').disabled &&
+                    visualViewport.height < \(closedHeight) - 60 && \(visibleControls)
+                    """)
+                return ready as? Bool == true
+            }
+        } catch {
+            let measurements = try await web.evaluateJavaScript("""
+                (() => {
+                    const geometry = {};
+                    for (const selector of ['#side-rail', '#ios-action-bar', '#explain-question', '.sd-composer-send']) {
+                        const el = document.querySelector(selector), r = el.getBoundingClientRect();
+                        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                        geometry[selector] = [r.x, r.y, r.width, r.height, getComputedStyle(el).visibility,
+                                              hit?.tagName, hit?.className];
+                    }
+                    return JSON.stringify({geometry, viewport: [visualViewport.height, visualViewport.offsetTop],
+                        active: document.activeElement.id, disabled: document.querySelector('.sd-composer-send').disabled});
+                })()
+                """) as? String ?? "unavailable"
+            print("Follow-up geometry before focus height=\(closedHeight), after focus \(measurements)")
+            try await capture("keyboard check failed")
+            throw error
+        }
+        try await capture("ready to send")
+        let submitted = try await web.callAsyncJavaScript("""
+            const button = document.querySelector('.sd-composer-send');
+            const rect = button.getBoundingClientRect();
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2).click();
+            return document.querySelector('.explain-turn:last-child .sd-turn-question')?.textContent === question;
+            """, arguments: ["question": question], in: nil, contentWorld: .page)
+        XCTAssertEqual(submitted as? Bool, true, "Tapping Send must start a new turn with the typed question.")
+        _ = try await web.evaluateJavaScript("document.getElementById('explain-question').blur()")
     }
 
     private func verifyLiveExplainCitation(_ web: WKWebView, scope: String) async throws {

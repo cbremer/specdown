@@ -31,6 +31,13 @@ export function getSideRailPanel(tab) {
   );
 }
 export function sideRailCompact() {
+  // A Max-size iPhone can report a regular detail column in landscape.
+  if (
+    isIOSNative &&
+    (/iPhone/i.test(navigator.userAgent) ||
+      !document.body.classList.contains('ios-pad'))
+  )
+    return true;
   return (
     window.matchMedia?.('(max-width: 699.98px)').matches ??
     window.innerWidth < 700
@@ -204,7 +211,9 @@ function watchSideRail(rail) {
   const layout = () => {
     sizeSideRail(rail);
     release();
-    if (!sideRailCompact()) {
+    const compact = sideRailCompact();
+    rail.toggleAttribute('data-compact', compact);
+    if (!compact) {
       rail.removeAttribute('aria-modal');
       rail.removeAttribute('role');
       return;
@@ -244,6 +253,7 @@ function watchSideRail(rail) {
     if (node) resize?.observe(node);
   }
   window.addEventListener('resize', layout);
+  document.addEventListener('specdown-ios-layout-change', layout);
   const fit = () => sizeSideRail(rail);
   window.visualViewport?.addEventListener('resize', fit);
   window.visualViewport?.addEventListener('scroll', fit);
@@ -251,6 +261,7 @@ function watchSideRail(rail) {
     release();
     resize?.disconnect();
     window.removeEventListener('resize', layout);
+    document.removeEventListener('specdown-ios-layout-change', layout);
     window.visualViewport?.removeEventListener('resize', fit);
     window.visualViewport?.removeEventListener('scroll', fit);
     rail.removeAttribute('aria-modal');

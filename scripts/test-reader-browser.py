@@ -9,6 +9,7 @@ Use --screenshots-dir to save the synthetic model/voice scenario for review.
 import argparse
 import os
 import re
+from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -106,8 +107,9 @@ def check_keyboard(page):
     page.keyboard.press("Enter")
     dialog = page.locator(".sd-rail")
     expect(dialog).to_have_attribute("aria-modal", "true")
-    bounds = dialog.bounding_box()
-    assert bounds["x"] == 0 and bounds["width"] == 390 and bounds["height"] == 640, bounds
+    expect(dialog).to_have_css("width", "390px")
+    expect(dialog).to_have_css("height", "640px")
+    assert dialog.bounding_box()["x"] == 0
     for _ in range(12):
         page.keyboard.press("Tab")
         assert dialog.evaluate("panel => panel.contains(document.activeElement)")
@@ -197,6 +199,82 @@ def ask(page, question):
     expect(composer).to_be_focused()
 
 
+@contextmanager
+def ios_reader(browser, url, model, width, height):
+    page = browser.new_page(viewport={"width": width, "height": height}, is_mobile=True,
+                            has_touch=True, reduced_motion="reduce",
+                            user_agent=f"Mozilla/5.0 ({model}; CPU OS 26_0 like Mac OS X) "
+                                       "AppleWebKit/605.1.15 Mobile/15E148")
+    # Only the WKWebView message handler and model reply need a stand-in.
+    page.add_init_script("""
+        window.iosNative = true;
+        window.webkit = { messageHandlers: { specdown: { postMessage({action, data}) {
+            if (action !== 'askExplain' && action !== 'explainAvailable') return;
+            const reply = action === 'explainAvailable' ? { available: true }
+                : { text: 'Reply to: ' + data.question, sourceIds: [data.excerpts[0].id] };
+            queueMicrotask(() => window.specdownExplainResult(data.requestId, reply));
+        } } } };
+    """)
+    try:
+        page.goto(url)
+        load_fixture(page)
+        yield page
+    finally:
+        page.close()
+
+
+def check_ios_follow_up(browser, url):
+    with ios_reader(browser, url, "iPhone", 430, 932) as page:
+        more = page.locator("#ios-more-button")
+        more.click()
+        page.locator("#ios-explain").click()
+        expect(page.locator(".sd-cite").first).to_be_visible()
+
+        # An inert action bar can still paint above the input while ordinary
+        # visibility, focus and even pointer hit tests report success.
+        for width, height, question in [
+            (430, 932, None), (430, 450, "How often does the client retry?"),
+            (932, 430, None), (932, 283, "Does a permission error cause a retry?"),
+            (750, 126, "What happens after the last retry?"),
+        ]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_function("""([width, height]) => {
+                const view = window.visualViewport;
+                if (view.width !== width || view.height !== height) return false;
+                const field = document.querySelector('.sd-composer-field').getBoundingClientRect();
+                const bar = document.querySelector('#ios-action-bar');
+                const actions = bar.getBoundingClientRect();
+                return field.width > 0 && field.height > 0 &&
+                    field.left >= view.offsetLeft && field.right <= view.offsetLeft + view.width &&
+                    field.top >= view.offsetTop && field.bottom <= view.offsetTop + view.height &&
+                    (!actions.height || getComputedStyle(bar).visibility === 'hidden' ||
+                     field.bottom <= actions.top || field.left >= actions.right);
+            }""", arg=[width, height], timeout=3000)
+            if question:
+                ask(page, question)
+                expect(page.locator(".explain-answer").last).to_contain_text("Reply to: " + question)
+            else:
+                page.get_by_role("textbox", name=re.compile("Ask a follow-up")).click()
+
+        # Large iPhones can also report a regular horizontal size class.
+        page.set_viewport_size({"width": 932, "height": 430})
+        page.evaluate("window.setIOSLayoutMode('pad')")
+        expect(page.locator("#side-rail")).to_have_attribute("aria-modal", "true")
+        expect(page.get_by_role("separator")).to_be_hidden()
+        ask(page, "What if the timeout happens again?")
+        expect(page.locator(".explain-answer").last).to_contain_text("What if the timeout happens again?")
+        page.set_viewport_size({"width": 430, "height": 932})
+        page.evaluate("window.setIOSLayoutMode('phone')")
+        close_rail(page)
+        more.click()
+        expect(page.locator("#ios-explain")).to_be_visible()
+    with ios_reader(browser, url, "iPad", 1024, 768) as tablet:
+        tablet.evaluate("window.setIOSLayoutMode('pad')")
+        choose(tablet, "Explain…")
+        expect(tablet.get_by_role("separator")).to_be_visible()
+        expect(tablet.locator("#side-rail")).not_to_have_attribute("aria-modal", "true")
+
+
 def capture(page, folder, name):
     if folder:
         folder.mkdir(parents=True, exist_ok=True)
@@ -217,11 +295,11 @@ def check_model_and_voice(browser, url, screenshots):
         load_fixture(page)
         save_note(page)
         select_retry_requirement(page)
-        page.keyboard.press("Control+Alt+r")
+        page.keyboard.press("ControlOrMeta+Alt+r")
         transport = page.locator(".sd-transport")
         expect(transport).to_be_visible()
         assert page.evaluate("readerProbe.spoken.at(-1).text") == SELECTION
-        page.keyboard.press("Control+Alt+e")
+        page.keyboard.press("ControlOrMeta+Alt+e")
         rail = page.locator(".sd-rail")
         answer = "After a timeout, the client makes two more attempts."
         expect(rail.locator(".sd-cite").first).to_be_visible()
@@ -231,7 +309,12 @@ def check_model_and_voice(browser, url, screenshots):
         bar = transport.bounding_box()
         assert doc["x"] + doc["width"] <= pane["x"] + 1
         assert doc["width"] >= 480
-        assert abs((bar["x"] + bar["width"] / 2) - (doc["x"] + doc["width"] / 2)) <= 2
+        # ResizeObserver recenters playback after resetting the rail width.
+        page.wait_for_function("""() => {
+            const doc = document.querySelector('#markdown-content').getBoundingClientRect();
+            const bar = document.querySelector('.sd-transport').getBoundingClientRect();
+            return Math.abs((bar.x + bar.width / 2) - (doc.x + doc.width / 2)) <= 2;
+        }""")
         assert doc["y"] + doc["height"] / 2 < bar["y"] < doc["y"] + doc["height"]
         assert page.evaluate("String([...CSS.highlights.get('explain-scope')][0])") == SELECTION
         assert page.evaluate("String([...CSS.highlights.get('read-aloud-sentence')][0])") == SELECTION
@@ -267,6 +350,7 @@ def check_model_and_voice(browser, url, screenshots):
 
         page.set_viewport_size({"width": 700, "height": 844})
         expect(rail.get_by_role("separator")).to_be_visible()
+        assert_width(rail, 220)
         assert page.locator("#markdown-content").bounding_box()["width"] >= 479
         page.set_viewport_size({"width": 390, "height": 844})
         assert_width(rail, 390)
@@ -357,6 +441,7 @@ def main():
                     check_installed(playwright, url, executable, Path(directory))
             else:
                 with playwright.chromium.launch(executable_path=executable) as browser:
+                    check_ios_follow_up(browser, url)
                     page = browser.new_page(viewport={"width": 1280, "height": 850})
                     page.goto(url)
                     check_sources(page)

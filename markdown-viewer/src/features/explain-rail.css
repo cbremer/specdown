@@ -158,6 +158,34 @@
     font-size: 1rem;
   }
 }
+/* A landscape software keyboard can leave as little as 126px for the app. */
+@container compact-rail (min-width: 32rem) and (max-height: 18rem) {
+  #side-rail .sd-rail-header {
+    padding-block: 0;
+  }
+  #explain-rail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #explain-rail :is(.sd-scope, .sd-thread) {
+    overflow-y: auto;
+    padding: var(--space-1) var(--space-3);
+  }
+  #explain-rail .sd-composer {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    padding: var(--space-1) var(--space-3);
+  }
+  #explain-rail .sd-composer-field {
+    flex: 1;
+    min-width: 0;
+  }
+  #explain-rail .sd-composer-note {
+    max-width: 30%;
+  }
+}
 @media print {
   .explain-return {
     display: none !important;
