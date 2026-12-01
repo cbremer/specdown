@@ -3,6 +3,7 @@ import WebKit
 
 struct ContentView: View {
     @StateObject private var bridge = WebBridge()
+    @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -15,14 +16,12 @@ struct ContentView: View {
             if #available(iOS 17.0, *) {
                 // Keep one split view and detail identity while the scene folds,
                 // rotates or changes size. Native columns also avoid Duo's bars.
-                AdaptiveViewerShell(bridge: bridge, sidebar: sidebar)
+                AdaptiveViewerShell(bridge: bridge, sidebar: sidebar, columnVisibility: $columnVisibility)
             } else if usesExpandedShell {
-                NavigationSplitView {
+                NavigationSplitView(columnVisibility: $columnVisibility) {
                     sidebar
                 } detail: {
-                    viewerSurface
-                        .navigationTitle(bridge.hasLoadedDocument ? bridge.currentDocumentName : "SpecDown")
-                        .navigationBarTitleDisplayMode(.inline)
+                    AdaptiveViewerDetail(bridge: bridge, columnVisibility: columnVisibility)
                 }
                 .navigationSplitViewStyle(.balanced)
             } else {
@@ -256,13 +255,14 @@ final class NativeURLInputController: UIHostingController<NativeURLInputForm>, U
 private struct AdaptiveViewerShell<Sidebar: View>: View {
     @ObservedObject var bridge: WebBridge
     let sidebar: Sidebar
+    @Binding var columnVisibility: NavigationSplitViewVisibility
     @State private var compactColumn: NavigationSplitViewColumn = .detail
 
     var body: some View {
-        NavigationSplitView(preferredCompactColumn: $compactColumn) {
+        NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
             sidebar
         } detail: {
-            AdaptiveViewerDetail(bridge: bridge)
+            AdaptiveViewerDetail(bridge: bridge, columnVisibility: columnVisibility)
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: bridge.viewerPresentationRequest) { _ in
@@ -275,8 +275,14 @@ private struct AdaptiveViewerShell<Sidebar: View>: View {
 
 private struct AdaptiveViewerDetail: View {
     @ObservedObject var bridge: WebBridge
+    let columnVisibility: NavigationSplitViewVisibility
     // This environment belongs to the detail column, not the split-view parent.
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var showsNavigationBar: Bool {
+        // Show Sidebar moves into the detail bar when the library is hidden.
+        horizontalSizeClass == .regular && (UIDevice.current.userInterfaceIdiom != .pad || columnVisibility == .detailOnly)
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -288,10 +294,9 @@ private struct AdaptiveViewerDetail: View {
                 // safe-area padding for controls and scrollable content.
                 .ignoresSafeArea(.container, edges: .bottom)
         }
-            .navigationTitle(bridge.hasLoadedDocument ? bridge.currentDocumentName : "SpecDown")
+            .navigationTitle(UIDevice.current.userInterfaceIdiom == .pad ? "" :
+                (bridge.hasLoadedDocument ? bridge.currentDocumentName : "SpecDown"))
             .navigationBarTitleDisplayMode(.inline)
-            // Native navigation remains available beside a regular-width
-            // sidebar; renderer actions depend on the actual detail width.
-            .toolbar(horizontalSizeClass == .regular ? .visible : .hidden, for: .navigationBar)
+            .toolbar(showsNavigationBar ? .visible : .hidden, for: .navigationBar)
     }
 }

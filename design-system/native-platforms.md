@@ -31,4 +31,6 @@ The native reading commands use ⌥⌘R and ⌥⌘E on Mac and Apple hardware ke
 
 ## iOS sidebar (SwiftUI, `.listStyle(.sidebar)`)
 
+On iPad, the document toolbar and tab identify the active file. With the sidebar open, the viewer starts directly below the system status area. The sidebar keeps its own title and toggle. When the sidebar is hidden in a regular-width window, the detail pane shows the system’s Show Sidebar button.
+
 Open (Open from URL…, Open File) · Appearance (App Icon) · Samples (Open Sample, Open Diagram Showcase) · Recent Files (name + location caption in `.secondary`; empty state "Open a file to remember it here.").
