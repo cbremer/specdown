@@ -43,6 +43,65 @@ describe('diagram walkthrough evidence', () => {
     ]);
   });
 
+  test('follows the named branch across explicit switches without inferring it from unrelated questions', () => {
+    const air = resolveDiagramWalk(graph, 's', 'Where does it go on air?');
+    expect(air.edgeIds).toEqual(['overnight']);
+    for (const q of [
+      'And on ground instead?',
+      'Which route does it take on ground?',
+      'Take the path on ground.',
+      'Switch to the ground branch.',
+    ]) {
+      expect(resolveDiagramWalk(graph, 's', q, air.edgeIds).edgeIds).toEqual([
+        'freight',
+      ]);
+    }
+    for (const q of [
+      'Where does it go on rail?',
+      'How long does it take on ground?',
+      'How much does ground cost?',
+      'Where does it send the delivery invoice?',
+    ]) {
+      expect(resolveDiagramWalk(graph, 's', q, air.edgeIds)).toBeNull();
+    }
+    expect(
+      resolveDiagramWalk(graph, 'b', 'And where does it route its outputs?', [
+        'freight',
+      ]).edgeIds
+    ).toEqual(['transfer']);
+  });
+
+  test('resolves third-person conditions to displayed verbs only when the match is unique', () => {
+    const actions = {
+      ...graph,
+      edges: [
+        { id: 'one', from: 's', to: 'b', label: 'publish' },
+        { id: 'two', from: 's', to: 'b', label: 'copy' },
+        { id: 'three', from: 's', to: 'b', label: 'archive' },
+      ],
+    };
+    expect(
+      resolveDiagramWalk(actions, 's', 'What if it publishes instead?').edgeIds
+    ).toEqual(['one']);
+    expect(
+      resolveDiagramWalk(actions, 's', 'What happens if it copies?').edgeIds
+    ).toEqual(['two']);
+    expect(
+      resolveDiagramWalk(actions, 's', 'What if it archives?').edgeIds
+    ).toEqual(['three']);
+    expect(resolveDiagramWalk(actions, 's', 'What if it reports?')).toBeNull();
+    const ambiguous = {
+      ...actions,
+      edges: [
+        ...actions.edges,
+        { id: 'four', from: 's', to: 'm', label: 'publish' },
+      ],
+    };
+    expect(
+      resolveDiagramWalk(ambiguous, 's', 'What if it publishes?').edgeIds
+    ).toEqual([]);
+  });
+
   test('a route must be unique even when competing branches are parallel or have different lengths', () => {
     expect(
       resolveDiagramWalk(graph, 's', 'Show the path to Depot').edgeIds

@@ -256,9 +256,10 @@ function walkGraphWords(text) {
  * @param {string} text */
 function walkGraphBranch(text) {
   return walkGraphWords(text)
-    .replace(/^(?:the |a |an |it |that |there is |we get )+/, '')
+    .replace(/^(?:the |a |an |it |this |that |there is |we get )+/, '')
     .replace(/\b(?:is |gets )/g, '')
-    .replace(/\s+(?:instead|branch|route|path)$/, '')
+    .replace(/\s+instead$/, '')
+    .replace(/\s+(?:branch|route|path)$/, '')
     .replace(/\bmiss(?:es|ed)?\b/g, 'miss')
     .replace(/\bhits?\b/g, 'hit')
     .replace(/\bfail(?:s|ed|ure)?\b/g, 'fail')
@@ -266,6 +267,18 @@ function walkGraphBranch(text) {
     .replace(/\bapprov(?:e[ds]?|al)\b/g, 'approve')
     .replace(/\breject(?:s|ed|ion)?\b/g, 'reject')
     .trim();
+}
+
+/** Form the third person of a displayed English action, as in "it retries".
+ * Apply this only to a predicate with an explicit subject, never to a bare label.
+ * @param {string} label */
+function walkGraphThirdPerson(label) {
+  return label.replace(/^[a-z]+\b/, (verb) => {
+    if (verb === 'have') return 'has';
+    if (/[^aeiou]y$/.test(verb)) return verb.slice(0, -1) + 'ies';
+    if (/(?:s|sh|ch|x|z|o)$/.test(verb)) return verb + 'es';
+    return verb + 's';
+  });
 }
 
 /** Translate the selected decision's literal question to its yes/no arrow.
@@ -373,7 +386,7 @@ export function resolveDiagramWalk(
     );
   }
   if (
-    /^(?:what (?:happens|comes) next|what s next|what (?:follows|comes after) (?:it|this|here)|where (?:does|can) (?:it|this) (?:go(?: next)?|(?:send|route|forward)(?: (?:its |the )?(?:requests|data|traffic|messages))?|connect to)|(?:show )?(?:outgoing|outputs|successors)(?: (?:paths|routes|arrows|nodes))?)$/.test(
+    /^(?:and )?(?:what (?:happens|comes) next|what s next|what (?:follows|comes after) (?:it|this|here)|where (?:does|can) (?:it|this) (?:go(?: next)?|(?:send|route|forward)(?: (?:its |the )?(?:requests?|data|traffic|messages?|results?|outputs?))?|connect to)|(?:show )?(?:outgoing|outputs|successors)(?: (?:paths|routes|arrows|nodes))?)$/.test(
       q
     )
   ) {
@@ -399,15 +412,27 @@ export function resolveDiagramWalk(
       edgeIds: [],
     };
   }
+  // Keep the routing phrase anchored. A known branch name elsewhere in a
+  // question about timing or cost is not a request to trace that branch.
+  const onBranch =
+    /^(?:and )?(?:(?:which|what) (?:path|branch|route) (?:does|can) (?:it|this) take |take (?:the |a )?(?:path|branch|route) |where (?:does|can) (?:it|this) go |what happens )?on (.+)$/.exec(
+      q
+    );
   const branch =
-    /^(?:(?:what happens |where does it go |what |and what )?(?:if|when)|what about|follow|show (?:me )?|take) (.+)$/.exec(
+    onBranch ||
+    /^(?:and )?(?:(?:what happens |where does it go |what )?(?:if|when)|what about|follow|show(?: me)?|switch to|take) (.+)$/.exec(
       q
     );
   if (!branch) return null;
   const wanted = walkGraphBranch(branch[1]);
-  let match = outgoing.filter(
-    (e) => e.label && walkGraphBranch(e.label) === wanted
-  );
+  const predicate = /^(?:it|this) /.test(branch[1]);
+  let match = outgoing.filter((edge) => {
+    if (!edge.label) return false;
+    const label = walkGraphBranch(edge.label);
+    return (
+      label === wanted || (predicate && walkGraphThirdPerson(label) === wanted)
+    );
+  });
   if (!match.length) {
     const decision = walkGraphDecision(node, wanted);
     if (decision)
