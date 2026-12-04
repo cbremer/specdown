@@ -4,6 +4,7 @@
 // is cloned into a stage with pan/zoom (via the bundled Panzoom); prev/next
 // (buttons or keyboard) walk the set.
 
+import { cloneStaticDiagram } from './diagram-walk-view.js';
 import { trapFocus, canRestoreNonEditableFocus } from '../core/focus-trap.js';
 import Panzoom from '@panzoom/panzoom';
 import { showToast } from './toast.js';
@@ -181,7 +182,7 @@ function renderSlide() {
   stage.innerHTML = '';
   const svg = diagrams[slideIndex];
   if (svg) {
-    const clone = /** @type {SVGElement} */ (svg.cloneNode(true));
+    const clone = cloneStaticDiagram(svg);
     // Strip inline sizing/transform left by panzoom so CSS fit takes over.
     clone.removeAttribute('width');
     clone.removeAttribute('height');

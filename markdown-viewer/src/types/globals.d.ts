@@ -80,7 +80,22 @@ type ExplainRequest = {
   question: string;
   history: Array<{role: 'user' | 'assistant'; text: string; sourceIds?: string[]}>;
 };
-type ExplainReply = {available?: boolean; reason?: string; text?: string; sourceIds?: string[]; needsClarification?: boolean; error?: string};
+type DiagramWalkInput = {
+  sessionId: string;
+  selectedNodeId: string;
+  question: string;
+  previousEdgeIds?: string[];
+  graph: {
+    nodes: Array<{id: string; label: string}>;
+    edges: Array<{id: string; from: string; to: string; label: string}>;
+  };
+};
+type DiagramWalkReply = {
+  anchorNodeId?: string;
+  direction?: 'incoming' | 'outgoing' | 'path';
+  edgeIds?: string[];
+};
+type ExplainReply = DiagramWalkReply & {available?: boolean; reason?: string; text?: string; sourceIds?: string[]; needsClarification?: boolean; error?: string};
 
 interface SpecdownDesktopBridge {
   setReaderMenuState?: (available: boolean, hasSelection: boolean) => void;
@@ -88,6 +103,8 @@ interface SpecdownDesktopBridge {
   explainAvailable?: () => Promise<{available: boolean; reason?: string}>;
   askExplain?: (request: ExplainRequest) => Promise<ExplainReply>;
   cancelExplain?: (requestId: string) => void;
+  askDiagramWalk?: (request: DiagramWalkInput & {requestId:string}) => Promise<DiagramWalkReply>;
+  resetDiagramWalk?: (sessionId: string) => void;
 
   readerSpeech?: (command: import('../platform/speech.js').ReaderSpeechCommand) => Promise<boolean>;
   onReaderSpeechEvent?: (callback: (event: import('../platform/speech.js').ReaderSpeechEvent) => void) => () => void;

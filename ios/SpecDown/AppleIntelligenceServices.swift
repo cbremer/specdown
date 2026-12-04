@@ -603,6 +603,8 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
     #if os(iOS)
     private var pendingAudioRelease: DispatchWorkItem?
     #endif
+    private let diagramWalk = DiagramWalkController()
+    private var activeWalkSession: String?
     private var modelTask: Task<Void, Never>?
     private var modelRequestID: String?
 
@@ -619,6 +621,7 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
     func reset() {
         stopSpeech()
         cancelExplanation()
+        diagramWalk.reset()
     }
 
     func speech(_ command: [String: Any]) {
@@ -727,6 +730,34 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
             }
         case "cancelExplain":
             if modelRequestID == id { cancelExplanation() }
+        case "resetDiagramWalk":
+            guard let session = readerIdentifier(data["sessionId"]) else { return }
+            if activeWalkSession == session, let pending = modelRequestID {
+                cancelExplanation()
+                explainResult(pending, [:])
+            }
+            diagramWalk.reset(session)
+        case "askDiagramWalk":
+            cancelExplanation()
+            guard Self.modelUnavailableReason == nil, let request = DiagramWalkRequest(data) else {
+                explainResult(id, [:])
+                return
+            }
+            #if canImport(FoundationModels)
+            if #available(iOS 26.0, macOS 26.0, *) {
+                activeWalkSession = request.context.session
+                modelRequestID = id
+                modelTask = Task { [weak self] in
+                    guard let self, !Task.isCancelled else { return }
+                    let result = await self.diagramWalk.ask(request)
+                    guard !Task.isCancelled, self.modelRequestID == id else { return }
+                    self.activeWalkSession = nil
+                    self.modelRequestID = nil
+                    self.modelTask = nil
+                    self.explainResult(id, result)
+                }
+            }
+            #endif
         case "askExplain":
             cancelExplanation()
             if let reason = Self.modelUnavailableReason {
@@ -754,6 +785,8 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func cancelExplanation() {
+        if let session = activeWalkSession { diagramWalk.reset(session) }
+        activeWalkSession = nil
         modelRequestID = nil
         modelTask?.cancel()
         modelTask = nil

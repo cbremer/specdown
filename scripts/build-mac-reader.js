@@ -39,6 +39,7 @@ function buildReader(arch, output) {
       '-target',
       target + '-apple-macos13.0',
       path.join(root, 'ios/SpecDown/AppleIntelligenceServices.swift'),
+      path.join(root, 'ios/SpecDown/DiagramWalk.swift'),
       path.join(root, 'desktop/native/reader/ReaderHelper.swift'),
       '-o',
       output,

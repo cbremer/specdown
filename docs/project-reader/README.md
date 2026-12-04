@@ -13,3 +13,4 @@ SpecDown’s shared viewer provides narration, source navigation, a Mermaid sequ
 | December 4, 2026 | [Session 05 · Explain conversations and optional web search](2026-12-04-tasks-session-05-explain-conversations.md) |
 | December 4, 2026 | [Session 06 · Opt-in retrieval and cited answers](2026-12-04-tasks-session-06-explain-web-sources.md) |
 | December 4, 2026 | [Session 07 · Following the subject of a question](2026-12-04-tasks-session-07-explain-follow-up-grounding.md) |
+| December 4, 2026 | [Session 08 · Tap a flowchart node and follow its arrows](2026-12-04-tasks-session-08-diagram-path-walkthrough.md) |

@@ -73,6 +73,8 @@ if (isBundledViewerPage()) contextBridge.exposeInMainWorld('specdown', {
   },
   ...(process.platform === 'darwin' ? {
     explainAvailable: () => ipcRenderer.invoke('explain-available', workspacePageToken),
+    askDiagramWalk: (input) => ipcRenderer.invoke('ask-diagram-walk', input, workspacePageToken),
+    resetDiagramWalk: (sessionId) => ipcRenderer.invoke('reset-diagram-walk', sessionId, workspacePageToken),
     askExplain: (input) => ipcRenderer.invoke('ask-explain', input, workspacePageToken),
     cancelExplain: (requestId) => ipcRenderer.invoke('cancel-explain', requestId, workspacePageToken),
   } : {}),

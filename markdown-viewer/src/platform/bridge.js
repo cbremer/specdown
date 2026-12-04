@@ -268,6 +268,16 @@ export function bridgeAskExplain(request) {
   return nativeBridge()?.askExplain?.(request);
 }
 
+/** @param {Parameters<NonNullable<DesktopBridge['askDiagramWalk']>>[0]} request */
+export function bridgeAskDiagramWalk(request) {
+  return nativeBridge()?.askDiagramWalk?.(request);
+}
+
+/** @param {string} sessionId */
+export function bridgeResetDiagramWalk(sessionId) {
+  nativeBridge()?.resetDiagramWalk?.(sessionId);
+}
+
 /** @param {string} id */
 export function bridgeCancelExplain(id) {
   nativeBridge()?.cancelExplain?.(id);

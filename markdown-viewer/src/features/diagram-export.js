@@ -1,6 +1,7 @@
 // @ts-check
 // Diagram export: download a rendered Mermaid diagram as SVG or PNG.
 
+import { cloneStaticDiagram } from './diagram-walk-view.js';
 import { getSvgNaturalDimensions } from '../core/utils.js';
 import { isIOSNative } from '../core/platform.js';
 import {
@@ -64,7 +65,7 @@ export function downloadDiagramSvg(diagramId) {
   if (!svgEl) return;
 
   const serializer = new XMLSerializer();
-  const svgStr = serializer.serializeToString(svgEl);
+  const svgStr = serializer.serializeToString(cloneStaticDiagram(svgEl));
   if (documentByteLength(svgStr) > 2 * 1024 * 1024) {
     showToast('The SVG is too large to export (maximum 2 MiB).', {
       type: 'error',
@@ -127,7 +128,7 @@ export function downloadDiagramPng(diagramId) {
     });
     return;
   }
-  const svgStr = new XMLSerializer().serializeToString(svgEl);
+  const svgStr = new XMLSerializer().serializeToString(cloneStaticDiagram(svgEl));
   if (documentByteLength(svgStr) > 2 * 1024 * 1024) {
     showToast('The SVG is too large to prepare a PNG (maximum 2 MiB).', {
       type: 'error',
