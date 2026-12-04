@@ -82,7 +82,11 @@ describe('Explain rail', () => {
     expect(askExplain).toHaveBeenCalledTimes(2);
     const followup = askExplain.mock.calls[1][0];
     expect(followup.history).toEqual([
-      { role: 'assistant', text: 'It retries <twice>.' },
+      {
+        role: 'assistant',
+        text: 'It retries <twice>.',
+        sourceIds: [first.excerpts[0].id],
+      },
     ]);
     expect(followup.excerpts).toEqual(first.excerpts);
     expect(rail().querySelectorAll('.explain-turn')).toHaveLength(2);
@@ -92,6 +96,49 @@ describe('Explain rail', () => {
     await settle();
     expect(rail().textContent).toContain(followup.question);
     expect(askExplain).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends the badge order actually displayed, and keeps a failed question without inventing evidence', async () => {
+    reader.innerHTML =
+      '<h2>Approvals</h2><p>The captain approves the release plan.</p><p>The lead approves the checklist.</p>';
+    askExplain.mockImplementationOnce(async ({ excerpts }) => ({
+      text: 'Two people approve documents.',
+      sourceIds: [excerpts[2].id, excerpts[1].id],
+    }));
+    openExplainRail();
+    await settle();
+    const initial = askExplain.mock.calls[0][0];
+    const ordered = [initial.excerpts[2].id, initial.excerpts[1].id];
+    expect(
+      [...rail().querySelectorAll('.explain-quote')].map((e) => e.textContent)
+    ).toEqual([initial.excerpts[2].text, initial.excerpts[1].text]);
+    askExplain.mockRejectedValueOnce(new Error('private provider details'));
+    sendQuestion('What did the second source say?');
+    await settle();
+    expect(askExplain.mock.lastCall[0]).toMatchObject({
+      question: 'What did the second source say?',
+      history: [
+        {
+          role: 'assistant',
+          text: 'Two people approve documents.',
+          sourceIds: ordered,
+        },
+      ],
+    });
+    sendQuestion('What should I clarify?');
+    await settle();
+    expect(askExplain.mock.lastCall[0].history).toEqual([
+      {
+        role: 'assistant',
+        text: 'Two people approve documents.',
+        sourceIds: ordered,
+      },
+      { role: 'user', text: 'What did the second source say?' },
+      {
+        role: 'assistant',
+        text: 'The on-device explanation could not be completed. Try again.',
+      },
+    ]);
   });
 
   it('sends only the six most recent entries and caps history text at the provider limit', async () => {
@@ -301,6 +348,63 @@ describe('Explain rail', () => {
     );
   });
 
+  it('starts a blank conversation on the chosen source and ignores the previous pending answer', async () => {
+    openExplainRail(range);
+    await settle();
+    const picker = rail().querySelector('select');
+    picker.selectedIndex = [...picker.options].findIndex(
+      (option) => option.text === 'Whole document'
+    );
+    picker.dispatchEvent(new Event('change'));
+    await settle();
+    const sameSource = picker.value;
+    const { excerpts } = askExplain.mock.lastCall[0];
+    button('Sources · 1').click();
+    rail().querySelector('.sd-cite').click();
+    let finish;
+    askExplain.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    sendQuestion('Previous question');
+    const signal = askExplain.mock.lastCall[1];
+    const input = rail().querySelector('textarea');
+    input.value = 'Unsent draft';
+    button('New conversation').click();
+    expect(signal.aborted).toBe(true);
+    expect(activeSideRailTab()).toBe('explain');
+    expect(picker.value).toBe(sameSource);
+    expect(
+      rail().querySelector('.explain-conversation').childElementCount
+    ).toBe(0);
+    expect(rail().textContent).not.toContain('Previous question');
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-label')).toBe('Ask a question');
+    expect(rail().querySelector('[aria-label="Send"]').disabled).toBe(true);
+    expect(rail().querySelector('[role="status"]').textContent).toBe(
+      'New conversation started.'
+    );
+
+    finish({ text: 'Discarded reply', sourceIds: [excerpts[0].id] });
+    await settle();
+    expect(rail().textContent).not.toContain('Discarded reply');
+    expect(askExplain).toHaveBeenCalledTimes(3);
+    sendQuestion('Fresh question');
+    await settle();
+    expect(askExplain.mock.lastCall[0]).toEqual(
+      expect.objectContaining({
+        question: 'Fresh question',
+        excerpts,
+        history: [],
+      })
+    );
+    expect(rail().querySelectorAll('.explain-turn')).toHaveLength(1);
+    expect(input.getAttribute('aria-label')).toBe('Ask a follow-up');
+  });
+
   it('keeps a draft and scoped conversation when switching between Notes and Explain', async () => {
     openSideRail('notes');
     openSideRail('explain');
@@ -346,6 +450,10 @@ describe('Explain rail', () => {
       expect.arrayContaining([expect.stringContaining('Accepted')]),
       expect.stringContaining('Diagram')
     );
+    button('New conversation').click();
+    expect(rail().querySelector('select')).toBe(document.activeElement);
+    expect(rail().querySelectorAll('ol button')).toHaveLength(2);
+    expect(rail().querySelector('[aria-current]')).toBeNull();
     expect(askExplain).not.toHaveBeenCalled();
   });
 });

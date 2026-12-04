@@ -3122,6 +3122,18 @@ mark.search-highlight-current {
   flex-direction: column;
   gap: var(--space-2);
 }
+.sd-scope-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sd-scope-controls .sd-scope-picker {
+  flex: 1;
+  min-width: 0;
+}
+.sd-scope-controls .sd-turn-action {
+  flex-shrink: 0;
+}
 .sd-scope-picker {
   display: flex;
   align-items: center;

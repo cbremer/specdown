@@ -6,9 +6,9 @@
 
 ## Anatomy, top to bottom
 
-1. **Scope** (`.sd-scope`): a picker button, "**Selection ·** Retry policy" (the kind in `text-secondary`), and a one-line preview of the scope text. The picker lists Selection (if there was one), the containing Section, any Code block or Diagram, and Whole document.
+1. **Scope** (`.sd-scope`): a picker button, "**Selection ·** Retry policy" (the kind in `text-secondary`), and **New conversation** beside it. A one-line preview of the scope text appears below the controls. The picker lists Selection (if there was one), the containing Section, any Code block or Diagram, and Whole document.
 2. **Thread** (`.sd-thread`, scrolls): answers as plain text on the rail ground, with no bubble. Questions are right-aligned `bg-tertiary` blocks at `radius-lg`. Under each answer, turn actions: Listen, Copy, Sources · n (`.sd-turn-action`).
-3. **Composer** (`.sd-composer`), anchored at the bottom: a labelled field "Ask a follow-up…", a 30px `accent-color` send button (44px on touch), and a disclosure line under it.
+3. **Composer** (`.sd-composer`), anchored at the bottom: a labelled field "Ask a follow-up…" ("Ask a question…" in a new conversation), a 30px `accent-color` send button (44px on touch), and a disclosure line under it.
 
 In a compact rail at least 32rem wide and at most 18rem tall, such as a phone with the landscape keyboard open, the scope and thread share the upper row and scroll independently. The follow-up field and Send use the full-width bottom row, with the disclosure beside them. The layout responds to the space available inside the rail as the keyboard opens or closes.
 
@@ -17,6 +17,7 @@ In a compact rail at least 32rem wide and at most 18rem tall, such as a phone wi
 - **Scope in the document:** while the rail is open, wrap the scope in `.scope-mark` (`accent-tint`). Remove it on close.
 - **Widen one step at a time.** When the scope can't answer, say so plainly, then offer secondary buttons in this order: "Use section: <name>", then "Use whole document". Never widen automatically.
 - **A new scope means a new thread.** Insert `.sd-thread-divider` "New thread · Section" and cancel pending work.
+- **New conversation** keeps the chosen source and opens a blank question field. It clears previous questions, answers, citations and draft text, cancels an answer in progress and stops Explain playback. Independent document narration keeps its place. With source-only tools, the action returns focus to the source picker and resets walkthrough navigation.
 - **Pending:** "Writing an answer…" with a Stop text button in `accent-color`. No typing dots.
 - **Failed answer.** Show the specific reason SpecDown can identify, such as a source that exceeds the model’s context window or a citation that could not be verified. Keep Retry with the affected turn and its original scope.
 - **Stale:** if the document revision changes mid-request, discard the answer and show a `color-warning` dot beside "The document changed while this answer was being written, so it was discarded." Offer "Ask again" as primary.

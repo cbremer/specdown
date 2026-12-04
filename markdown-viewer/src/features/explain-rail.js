@@ -20,6 +20,7 @@ import {
   readAloudStart,
   readAloudWalkthrough,
   readAloudStopWalkthrough,
+  readAloudStopExplanation,
 } from './read-aloud.js';
 import {
   activeSideRailTab,
@@ -32,7 +33,7 @@ import {
 import './explain-rail.css';
 
 /** @typedef {ReturnType<typeof captureExplainScopes>[number]} ExplainRailScope */
-/** @typedef {{role:'user'|'assistant',text:string}} ExplainRailMessage */
+/** @typedef {{role:'user'|'assistant',text:string,sourceIds?:string[]}} ExplainRailMessage */
 /** @type {ReturnType<typeof createExplainRail> | null} */
 let explainRailSession = null;
 let explainSourceListId = 0;
@@ -96,7 +97,13 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
   picker.setAttribute('aria-label', 'Source');
   pickerField.append(pickerLabel, arrow, picker);
   const preview = explainElement('div', 'sd-scope-preview');
-  source.append(pickerField, preview);
+  const scopeControls = explainElement('div', 'sd-scope-controls');
+  const newConversationButton = explainButton(
+    'New conversation',
+    newConversation
+  );
+  scopeControls.append(pickerField, newConversationButton);
+  source.append(scopeControls, preview);
 
   const thread = explainElement('section', 'sd-thread');
   thread.setAttribute('aria-label', 'Conversation');
@@ -110,8 +117,6 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
   const input = explainElement('textarea', 'sd-composer-input');
   input.id = 'explain-question';
   input.rows = 1;
-  input.placeholder = 'Ask a follow-up…';
-  input.setAttribute('aria-label', 'Ask a follow-up');
   input.maxLength = 1000;
   input.autocomplete = 'off';
   input.enterKeyHint = 'send';
@@ -174,6 +179,12 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
 
   function updateComposer() {
     form.hidden = !available || stale || !scope.excerpts.length;
+    newConversationButton.disabled = available === null || stale;
+    const prompt = conversation.childElementCount
+      ? 'Ask a follow-up'
+      : 'Ask a question';
+    input.placeholder = prompt + '…';
+    input.setAttribute('aria-label', prompt);
     send.disabled = !!pending || !input.value.trim();
   }
 
@@ -321,6 +332,27 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
     walkthrough.hidden = !walkthrough.childElementCount;
   }
 
+  function newConversation() {
+    pending?.abort();
+    pending = null;
+    pendingQuestion = '';
+    history = [];
+    input.value = '';
+    conversation.replaceChildren();
+    readAloudStopExplanation();
+    closeExplainSource();
+    peeking = false;
+    lastCitation = null;
+    peekScroll = 0;
+    back.hidden = true;
+    showWalkthrough();
+    markScope();
+    thread.scrollTop = 0;
+    updateComposer();
+    (form.hidden ? picker : input).focus({ preventScroll: true });
+    live.textContent = 'New conversation started.';
+  }
+
   /** @param {ExplainRailScope} next */
   function selectScope(next) {
     if (scope.key === next.key) return;
@@ -387,6 +419,19 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
   function newTurn(question) {
     if (pending || !available || stale || !scope.excerpts.length) return;
     const turnScope = scope;
+    const priorHistory = history;
+    // Retry replaces this same visible turn. Its earlier failure is not part of its own prompt.
+    /** @param {string} text @param {string[]} [sourceIds] */
+    function rememberTurn(text, sourceIds = []) {
+      const next = priorHistory.slice();
+      if (question) next.push({ role: 'user', text: question });
+      next.push({
+        role: 'assistant',
+        text: text.slice(0, 1000),
+        ...(sourceIds.length ? { sourceIds } : {}),
+      });
+      history = next.slice(-6);
+    }
     conversation.querySelector('.explain-retry')?.remove();
     const turn = explainElement('div', 'explain-turn');
     if (question)
@@ -409,6 +454,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         retry
       );
       live.textContent = message;
+      rememberTurn(message);
       if (focused) retry.focus();
     }
 
@@ -438,10 +484,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
           {
             question: question || 'Explain this source in plain language.',
             excerpts: turnScope.excerpts.map(({ id, text }) => ({ id, text })),
-            history: history.map(({ role, text }) => ({
-              role,
-              text: text.slice(0, 1000),
-            })),
+            history: priorHistory,
           },
           request.signal
         );
@@ -461,9 +504,10 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         }
         const nearEnd =
           thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
-        const text = citations.length
-          ? result.text.trim()
-          : 'This source does not provide enough information to answer.';
+        const text =
+          citations.length || result.needsClarification
+            ? result.text.trim()
+            : 'This source does not provide enough information to answer.';
         const answer = explainElement('p', 'explain-answer', text);
         const actions = explainElement('div', 'sd-turn-actions');
         const cards = explainElement('div', 'sd-sources');
@@ -503,9 +547,10 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         const copy = explainButton('Copy', async () => {
           try {
             await copyToClipboard(text);
-            if (!disposed) live.textContent = 'Answer copied.';
+            if (turn.isConnected) live.textContent = 'Answer copied.';
           } catch {
-            if (!disposed) live.textContent = 'Could not copy this answer.';
+            if (turn.isConnected)
+              live.textContent = 'Could not copy this answer.';
           }
         });
         actions.append(
@@ -523,10 +568,12 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         }
         const hadStopFocus = document.activeElement === stop;
         response.replaceChildren(answer, actions, cards);
-        if (!citations.length) offerWiderScope(response);
-        if (question) history.push({ role: 'user', text: question });
-        history.push({ role: 'assistant', text });
-        history = history.slice(-6);
+        if (!citations.length && !result.needsClarification)
+          offerWiderScope(response);
+        rememberTurn(
+          text,
+          citations.map((excerpt) => excerpt.id)
+        );
         live.textContent = text;
         if (hadStopFocus) input.focus({ preventScroll: true });
         if (nearEnd) thread.scrollTop = thread.scrollHeight;

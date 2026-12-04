@@ -108,6 +108,8 @@ With a document open in preview, open **More (⋯)**. Select text first for **Re
 
 Choose **Explain…** (⌥⌘E or Ctrl+Alt+E) to open the right rail. On wide screens, drag its leading edge to resize it. Where Notes is available, switch between Explain and Notes in the rail header. Its Source menu covers selected text, sections, code, diagrams and the whole document. Open a citation to find the supporting passage. On small screens **Back to answer** brings you back to the thread. On supported Apple devices, the rail answers follow-up questions using Apple’s local model. Other platforms can navigate the captured source and follow supported Mermaid sequence diagrams step by step. When a long source exceeds the model input budget, the rail shows where coverage stops.
 
+Choose **New conversation** to clear the thread and draft while keeping the current source open. To check a cited answer, open **Sources** or ask which passage a source number refers to.
+
 Use the [desktop build and device test guide](docs/project-reader/2026-11-27-tasks-session-01-reader-acceptance.md) to try the Dev builds with a sample spec.
 
 ### Interactive Mermaid diagrams

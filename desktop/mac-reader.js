@@ -48,14 +48,24 @@ function explanationData(input) {
     !history.every(
       (turn) =>
         ['user', 'assistant'].includes(turn?.role) &&
-        boundedText(turn.text, 1000)
+        boundedText(turn.text, 1000) &&
+        (turn.sourceIds === undefined ||
+          (turn.role === 'assistant' &&
+            Array.isArray(turn.sourceIds) &&
+            turn.sourceIds.length <= 24 &&
+            new Set(turn.sourceIds).size === turn.sourceIds.length &&
+            turn.sourceIds.every((id) => ids.has(id))))
     )
   )
     return null;
   return {
     excerpts,
     question,
-    history: history.map(({ role, text }) => ({ role, text })),
+    history: history.map(({ role, text, sourceIds }) => ({
+      role,
+      text,
+      ...(sourceIds ? { sourceIds: [...sourceIds] } : {}),
+    })),
   };
 }
 
@@ -123,7 +133,13 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
         result.sourceIds.length <= 24 &&
         result.sourceIds.every((id) => inquiry.sourceIds.has(id))
       ) {
-        settle(inquiry, { text: result.text, sourceIds: result.sourceIds });
+        settle(inquiry, {
+          text: result.text,
+          sourceIds: result.sourceIds,
+          ...(!result.sourceIds.length && result.needsClarification === true
+            ? { needsClarification: true }
+            : {}),
+        });
       } else settle(inquiry, null, 'The local answer could not be verified.');
     }
   }

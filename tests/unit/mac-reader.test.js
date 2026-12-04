@@ -71,6 +71,29 @@ test('coalesces model discovery and relays only evidence from the current reques
   reader.dispose();
 });
 
+test('relays the same numbered prior sources to the Swift helper and a safe clarification back', async () => {
+  const { reader, processes } = fixture();
+  const history = [
+    { role: 'assistant', text: 'Two documents.', sourceIds: ['B:2', 'A:1'] },
+  ];
+  const answer = reader.askExplain({
+    ...query,
+    excerpts: [...query.excerpts, { id: 'B:2', text: 'Another document.' }],
+    history,
+  });
+  const [process] = processes;
+  const request = process.commands[0];
+  expect(request.data.history).toEqual(history);
+  const result = {
+    text: 'Which source?',
+    sourceIds: [],
+    needsClarification: true,
+  };
+  process.reply({ requestId: request.data.requestId, result });
+  await expect(answer).resolves.toEqual(result);
+  reader.dispose();
+});
+
 test('cancels a matching request, ignores its late reply when a client ID is reused', async () => {
   const { reader, processes } = fixture();
   const old = reader.askExplain(query);
@@ -99,6 +122,15 @@ test('validates data before the helper launches', async () => {
     { ...query, excerpts: [query.excerpts[0], query.excerpts[0]] },
     { ...query, question: 'a'.repeat(1001) },
     { ...query, history: [{ role: 'system', text: 'x' }] },
+    { ...query, history: [{ role: 'user', text: 'x', sourceIds: ['A:1'] }] },
+    {
+      ...query,
+      history: [{ role: 'assistant', text: 'x', sourceIds: ['stale'] }],
+    },
+    {
+      ...query,
+      history: [{ role: 'assistant', text: 'x', sourceIds: ['A:1', 'A:1'] }],
+    },
     { ...query, excerpts: [{ id: 'x\n', text: 'y' }] },
     {
       ...query,

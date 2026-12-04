@@ -71,9 +71,9 @@ type ExplainRequest = {
   requestId: string;
   excerpts: Array<{id: string; text: string}>;
   question: string;
-  history: Array<{role: 'user' | 'assistant'; text: string}>;
+  history: Array<{role: 'user' | 'assistant'; text: string; sourceIds?: string[]}>;
 };
-type ExplainReply = {available?: boolean; reason?: string; text?: string; sourceIds?: string[]; error?: string};
+type ExplainReply = {available?: boolean; reason?: string; text?: string; sourceIds?: string[]; needsClarification?: boolean; error?: string};
 
 interface SpecdownDesktopBridge {
   setReaderMenuState?: (available: boolean, hasSelection: boolean) => void;
