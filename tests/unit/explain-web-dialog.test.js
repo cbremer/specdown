@@ -167,6 +167,47 @@ describe('Explain web sources', () => {
     expect(searchExplainWeb).not.toHaveBeenCalled();
   });
 
+  it.each(['edit', 'switch to Wikipedia'])(
+    'clears only unchecked page results on %s without a new request',
+    async (action) => {
+      await openReader();
+      const dialog = openWebDialog();
+      const mode = dialog.querySelector('select');
+      mode.value = 'page';
+      mode.dispatchEvent(new Event('change'));
+      const field = dialog.querySelector('input');
+      const url = 'https://observatory.example.org/field-guide';
+      setWebField(field, url);
+      readExplainWebPage.mockResolvedValue(
+        ['Keep this passage.', 'Old unchecked result.'].map((text) => ({
+          title: 'Field guide',
+          publisher: 'Observatory',
+          url,
+          text,
+        }))
+      );
+      findWebButton('Read page', dialog).click();
+      await settleWebDialog();
+      dialog.querySelector('input[type=checkbox]').click();
+      const list = dialog.querySelector('.explain-web-results');
+      expect(list.textContent).toContain('Old unchecked result.');
+
+      if (action === 'edit') setWebField(field, url + '/next');
+      else {
+        mode.value = 'wiki';
+        mode.dispatchEvent(new Event('change'));
+        expect(list.textContent).not.toContain('Old unchecked result.');
+        setWebField(field, 'new search');
+      }
+      expect(list.textContent).not.toContain('Old unchecked result.');
+      expect(list.textContent).toContain('Keep this passage.');
+      expect(list.querySelectorAll('li')).toHaveLength(1);
+      expect(list.querySelector('input[type=checkbox]').checked).toBe(true);
+      expect(searchExplainWeb).not.toHaveBeenCalled();
+      expect(readExplainWebPage).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it('keeps checked passages across searches and limits on-device answers to three choices', async () => {
     await openReader();
     const dialog = openWebDialog();

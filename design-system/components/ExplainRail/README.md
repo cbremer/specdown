@@ -29,6 +29,6 @@ In a compact rail at least 32rem wide and at most 18rem tall, such as a phone wi
 
 ## Web sources
 
-The **Web sources…** dialog opens with an empty search field. The reader can search English Wikipedia or supply a public HTTPS page address. The dialog identifies the receiving site and the field that supplies the request. Typing edits the field locally. **Search Wikipedia** or **Read page** sends the request. The reader can cancel while it is in progress.
+The **Web sources…** dialog opens with an empty search field. The reader can search English Wikipedia or supply a public HTTPS page address. The dialog identifies the receiving site and the field that supplies the request. Editing the field or switching sources clears unselected results immediately and keeps checked passages available. **Search Wikipedia** or **Read page** sends the request. The reader can cancel while it is in progress.
 
 Each result shows its publisher, linked title and passage. On a device with local answers, the reader can include up to three passages using **Use in answers**. The button count and composer disclosure reflect the selection. Answer citations identify web pages and their publishers separately from document passages. Opening a web citation visits its public source. Changing document scope or starting a new conversation clears the web results and selected passages.
