@@ -271,6 +271,7 @@ async function printViaHiddenFrame() {
 }
 
 window.setIOSLayoutMode = function (/** @type {string} */ mode) {
+  const previous = state.iosLayoutMode;
   state.iosLayoutMode = mode === 'pad' ? 'pad' : 'phone';
   if (isIOSNative) {
     document.body.classList.toggle('ios-pad', state.iosLayoutMode === 'pad');
@@ -281,6 +282,9 @@ window.setIOSLayoutMode = function (/** @type {string} */ mode) {
     }
   }
   syncIOSChrome();
+  if (previous !== state.iosLayoutMode) {
+    document.dispatchEvent(new Event('specdown-ios-layout-change'));
+  }
 };
 
 // Re-render the cloned diagrams with the LIGHT mermaid theme when the app is

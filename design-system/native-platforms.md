@@ -25,8 +25,12 @@ The shared viewer renders inside every shell. Native code owns only what the ope
 
 ## Mac menu bar (Electron)
 
-`SpecDown` (About, Services, Hide, Quit) · `File` (Open File…, Open Folder…, Close Folder, Open Recent ▸, Close Tab, Print…, Export as PDF…) · `Edit` (Undo … Select All, Find…) · `View` (Reload, Zoom, Full Screen; DevTools in dev builds only) · `Appearance` (Load Custom CSS Theme…, Clear Custom Theme, Theme ▸ Basic / Starfield / Aurora / Blueprint, App Icon ▸) · `Window` · `Help` (Check for Updates… outside the Mac App Store, Open Log File).
+`SpecDown` (About, Services, Hide, Quit) · `File` (Open File…, Open Folder…, Close Folder, Open Recent ▸, Close Tab, Print…, Export as PDF…) · `Edit` (Undo … Select All, Find…) · `View` (Read Selection or Read from Here, Explain…, Reload, Zoom, Full Screen; DevTools in dev builds only) · `Appearance` (Load Custom CSS Theme…, Clear Custom Theme, Theme ▸ Basic / Starfield / Aurora / Blueprint, App Icon ▸) · `Window` · `Help` (Check for Updates… outside the Mac App Store, Open Log File).
+
+The native reading commands use ⌥⌘R and ⌥⌘E on Mac and Apple hardware keyboards. Windows and Linux use Ctrl+Alt+R and Ctrl+Alt+E. Both commands target the active viewer. Selecting document text changes the read command to **Read Selection**. iPadOS also exposes these commands in its system menu where supported.
 
 ## iOS sidebar (SwiftUI, `.listStyle(.sidebar)`)
+
+On iPad, the document toolbar and tab identify the active file. With the sidebar open, the viewer starts directly below the system status area. The sidebar keeps its own title and toggle. When the sidebar is hidden in a regular-width window, the detail pane shows the system’s Show Sidebar button.
 
 Open (Open from URL…, Open File) · Appearance (App Icon) · Samples (Open Sample, Open Diagram Showcase) · Recent Files (name + location caption in `.secondary`; empty state "Open a file to remember it here.").

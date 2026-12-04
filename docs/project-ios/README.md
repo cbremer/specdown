@@ -36,6 +36,7 @@ The web version works in mobile Safari but isn't optimized for touch. Desktop do
 | May 15, 2026 | Spec | [2026-05-15-spec-ios-v2.md](2026-05-15-spec-ios-v2.md) | Adaptive shell revision for iPadOS: native split layout, layout-mode bridge, shared viewer retained in detail pane |
 | May 15, 2026 | Tasks | [2026-05-15-tasks-session-02-ipados-shell.md](2026-05-15-tasks-session-02-ipados-shell.md) | Session 2 checklist — iPad regular-width split shell, sidebar actions, shared viewer layout-mode switching |
 | Jun 21, 2026 | Spec | [2026-06-21-spec-ios-distribution-setup.md](2026-06-21-spec-ios-distribution-setup.md) | TestFlight lane scaffolded (workflow + ExportOptions); one-time App Store Connect setup checklist to activate it |
+| Nov 30, 2026 | Tasks | [2026-11-30-tasks-session-03-ipad-reader-title.md](2026-11-30-tasks-session-03-ipad-reader-title.md) | Session 3 — iPad reader title and sidebar navigation |
 
 ---
 

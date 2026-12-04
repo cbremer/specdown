@@ -1,0 +1,171 @@
+// @ts-check
+import {
+  bridgeAskExplain,
+  bridgeCancelExplain,
+  bridgeExplainAvailable,
+} from './bridge.js';
+
+/** @typedef {NonNullable<NonNullable<Window['specdown']>['askExplain']>} DesktopAsk */
+/** @typedef {Parameters<DesktopAsk>[0]} NativeExplainRequest */
+/** @typedef {Awaited<ReturnType<DesktopAsk>>} NativeExplainReply */
+/** @type {Map<string, (reply: NativeExplainReply) => void>} */
+const pendingIOSExplain = new Map();
+
+// Only messages defined by the reader may be shown. A bridge exception can
+// contain implementation details or text from the document.
+const explainPublicErrors = new Set([
+  'The explanation could not be verified against the selected sources. Try again.',
+  'This answer couldn’t be matched to the document.',
+  'The local answer could not be verified.',
+  'The selected source or conversation exceeds the limits for a local explanation. Try a shorter selection.',
+  'The source and conversation exceed the model’s context window. Select a shorter passage.',
+  'The on-device model does not support this language.',
+  'The on-device model could not complete this explanation. Try a shorter passage or a new question.',
+  'The on-device model timed out.',
+  'The local explanation timed out.',
+  'This device does not support Apple Intelligence.',
+  'Enable Apple Intelligence in Settings to use local explanations.',
+  'The on-device model is getting ready. Try again after its download completes.',
+  'The on-device language model is currently unavailable.',
+  'Local explanations require iOS, iPadOS or macOS 26 or later.',
+  "This build does not include Apple's on-device language model.",
+  'On-device explanations are unavailable.',
+  'Local explanations are unavailable.',
+  'The local Mac reader is unavailable.',
+  'An explanation is already in progress.',
+]);
+
+/** @param {unknown} error */
+export function explainFailureMessage(error) {
+  const message =
+    error instanceof Error
+      ? error.message.replace(
+          /^Error invoking remote method 'ask-explain': Error: /,
+          ''
+        )
+      : '';
+  return explainPublicErrors.has(message)
+    ? message
+    : 'The on-device explanation could not be completed. Try again.';
+}
+
+/** @param {'explainAvailable'|'askExplain'} action
+ * @param {{requestId:string} | NativeExplainRequest} data
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<NativeExplainReply>}
+ */
+function requestIOSExplain(action, data, signal) {
+  const handler = window.webkit?.messageHandlers?.specdown;
+  if (!handler)
+    return Promise.reject(new Error('On-device explanations are unavailable.'));
+  window.specdownExplainResult = (id, reply) =>
+    pendingIOSExplain.get(id)?.(reply);
+  return new Promise((resolve, reject) => {
+    const cancel = () => {
+      finish();
+      try {
+        handler.postMessage({
+          action: 'cancelExplain',
+          data: { requestId: data.requestId },
+        });
+      } finally {
+        reject(
+          signal?.aborted
+            ? new DOMException('Stopped', 'AbortError')
+            : new Error('The on-device model timed out.')
+        );
+      }
+    };
+    const timer = window.setTimeout(
+      cancel,
+      action === 'explainAvailable' ? 3500 : 120000
+    );
+    const finish = () => {
+      clearTimeout(timer);
+      pendingIOSExplain.delete(data.requestId);
+      signal?.removeEventListener('abort', cancel);
+    };
+    if (signal?.aborted) {
+      cancel();
+      return;
+    }
+    signal?.addEventListener('abort', cancel, { once: true });
+    pendingIOSExplain.set(data.requestId, (reply) => {
+      finish();
+      resolve(reply);
+    });
+    try {
+      handler.postMessage({ action, data });
+    } catch (error) {
+      finish();
+      reject(error);
+    }
+  });
+}
+
+let explainReason = '';
+let explainRequestCounter = 0;
+
+// Some WKWebView custom-scheme origins do not expose randomUUID.
+function nextExplainRequestId() {
+  return (
+    crypto.randomUUID?.() ?? `explain-${Date.now()}-${++explainRequestCounter}`
+  );
+}
+
+export function explainUnavailableReason() {
+  return explainReason;
+}
+
+export async function explainAvailable() {
+  explainReason = '';
+  try {
+    const reply = window.iosNative
+      ? await requestIOSExplain('explainAvailable', {
+          requestId: nextExplainRequestId(),
+        })
+      : await bridgeExplainAvailable();
+    if (reply?.reason) explainReason = reply.reason;
+    return reply?.available === true;
+  } catch {
+    return false;
+  }
+}
+
+/** @param {Omit<NativeExplainRequest,'requestId'>} input
+ * @param {AbortSignal} signal
+ * @returns {Promise<{text:string, sourceIds:string[]}>}
+ */
+export async function askExplain(input, signal) {
+  signal.throwIfAborted();
+  const requestId = nextExplainRequestId();
+  const request = { ...input, requestId };
+  const cancel = () => bridgeCancelExplain(requestId);
+  if (!window.iosNative)
+    signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const reply = window.iosNative
+      ? await requestIOSExplain('askExplain', request, signal)
+      : await bridgeAskExplain(request);
+    signal.throwIfAborted();
+    if (
+      !reply ||
+      reply.error ||
+      !reply.text?.trim() ||
+      !Array.isArray(reply.sourceIds)
+    ) {
+      throw new Error(reply?.error || 'The on-device model could not answer.');
+    }
+    const ids = new Set(input.excerpts.map((excerpt) => excerpt.id));
+    if (reply.sourceIds.some((id) => !ids.has(id)))
+      throw new Error('This answer couldn’t be matched to the document.');
+    if (!reply.sourceIds.length)
+      return {
+        text: 'The selected source does not answer this question.',
+        sourceIds: [],
+      };
+    return { text: reply.text, sourceIds: [...new Set(reply.sourceIds)] };
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
