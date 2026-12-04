@@ -16,7 +16,7 @@ async function settledWalk() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function loadWalkFixture() {
+async function loadWalkFixture(edges = routeEdges) {
   jest.spyOn(global, 'loadMermaid').mockResolvedValue({
     mermaidAPI: {
       getDiagramFromText: async () => ({
@@ -24,7 +24,7 @@ async function loadWalkFixture() {
         db: {
           getData: () => ({
             nodes: routeNodes.map((n) => ({ ...n, domId: 'node-' + n.id })),
-            edges: routeEdges.map((e) => ({
+            edges: edges.map((e) => ({
               ...e,
               arrowTypeStart: 'none',
               arrowTypeEnd: 'arrow_point',
@@ -40,16 +40,21 @@ async function loadWalkFixture() {
         `<g class="node" id="node-${id}"><rect/><text class="nodeLabel">${label}</text></g>`
     )
     .join('');
-  const edges = routeEdges
+  const paths = edges
     .map(
       ({ id, label }) =>
         `<path data-edge="true" data-id="${id}"/><g class="edgeLabel"><g class="label" data-id="${id}"><text>${label}</text></g></g>`
     )
     .join('');
   const container = createDiagramContainer(
-    `<svg id="walk-demo" aria-roledescription="flowchart-v2" viewBox="0 0 300 200">${nodes}${edges}</svg>`,
+    `<svg id="walk-demo" aria-roledescription="flowchart-v2" viewBox="0 0 300 200">${nodes}${paths}</svg>`,
     'demo',
-    'flowchart LR\nG-->|hit|H\nG-->|miss|M\nM-->R'
+    'flowchart LR\n' +
+      edges
+        .map(
+          (e) => e.start + '-->' + (e.label ? '|' + e.label + '|' : '') + e.end
+        )
+        .join('\n')
   );
   document.getElementById('markdown-content').append(container);
   initializeInlineDiagram('demo');
@@ -131,6 +136,61 @@ describe('flowchart walkthrough interaction', () => {
       staticSvg.querySelector('[role="button"],[data-walk-node]')
     ).toBeNull();
     expect(staticSvg.querySelectorAll('g.node')).toHaveLength(4);
+  });
+
+  test('a model returning valid but irrelevant arrows cannot answer factual questions', async () => {
+    const container = await loadWalkFixture([
+      { ...routeEdges[0], label: '15 minutes' },
+      ...routeEdges.slice(1),
+    ]);
+    walkTap(container, 'G');
+    await settledWalk();
+    const overlay = document.getElementById('fullscreen-overlay');
+    const visibleEdges = () =>
+      [...overlay.querySelectorAll('[data-walk-active="edge"]')].map(
+        (e) => e.dataset.walkEdge
+      );
+    // Model the observed iPhone failure: the provider offers both real branches for every question.
+    const ask = jest.fn(() => ({
+      anchorNodeId: 'G',
+      direction: 'outgoing',
+      edgeIds: ['a', 'b'],
+    }));
+    window.webkit.messageHandlers.specdown.postMessage.mockImplementation(
+      ({ action, data }) => {
+        if (action === 'askDiagramWalk')
+          window.specdownExplainResult(data.requestId, ask());
+      }
+    );
+    sendWalkQuestion(overlay, 'Which connections would handle the lookup?');
+    await settledWalk();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(visibleEdges()).toEqual(['a', 'b']);
+
+    for (const q of [
+      'How many minutes does it take?',
+      'How much does that route cost?',
+      'What is the fee for following this path?',
+      'Which route is fastest?',
+      'Which connection handles the most traffic?',
+      'Where does it go and what is the fee?',
+      'What is this node made of?',
+    ]) {
+      sendWalkQuestion(overlay, q);
+      await settledWalk();
+      expect(visibleEdges()).toEqual([]);
+      expect(
+        overlay.querySelector('.diagram-walk-answer').textContent
+      ).toContain('how nodes connect');
+    }
+    expect(ask).toHaveBeenCalledTimes(1);
+    sendWalkQuestion(overlay, 'What happens on 15 minutes?');
+    await settledWalk();
+    expect(visibleEdges()).toEqual(['a']);
+    expect(overlay.querySelector('.diagram-walk-answer').textContent).toBe(
+      'Gate → Hit (15 minutes)'
+    );
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
   test('switching nodes and replacing the document discard pending answers', async () => {

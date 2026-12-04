@@ -301,7 +301,7 @@ function renderWalkPanel(overlay, svg, binding, initialNode, current, reveal) {
       showRoute(route);
       if (!route)
         status.textContent =
-          'Couldn’t trace that question to a path in this diagram. Try asking where the selected node leads.';
+          'Couldn’t trace a path for that question. This walkthrough shows how nodes connect. Try asking which step comes next.';
     } catch {
       if (!current() || request.signal.aborted) return;
       showRoute(null);
