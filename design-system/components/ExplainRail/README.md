@@ -6,7 +6,7 @@
 
 ## Anatomy, top to bottom
 
-1. **Scope** (`.sd-scope`): a picker button, "**Selection ·** Retry policy" (the kind in `text-secondary`), and **New conversation** beside it. A one-line preview of the scope text appears below the controls. The picker lists Selection (if there was one), the containing Section, any Code block or Diagram, and Whole document.
+1. **Scope** (`.sd-scope`): a picker button, "**Selection ·** Retry policy" (the kind in `text-secondary`), and **New conversation** beside it. A one-line preview of the scope text appears below the controls. **Web sources…** beside the preview opens the optional source dialog. The picker lists Selection (if there was one), the containing Section, any Code block or Diagram, and Whole document.
 2. **Thread** (`.sd-thread`, scrolls): answers as plain text on the rail ground, with no bubble. Questions are right-aligned `bg-tertiary` blocks at `radius-lg`. Under each answer, turn actions: Listen, Copy, Sources · n (`.sd-turn-action`).
 3. **Composer** (`.sd-composer`), anchored at the bottom: a labelled field "Ask a follow-up…" ("Ask a question…" in a new conversation), a 30px `accent-color` send button (44px on touch), and a disclosure line under it.
 
@@ -26,3 +26,9 @@ In a compact rail at least 32rem wide and at most 18rem tall, such as a phone wi
 - **Disclosure** appears with the composer. “Generated on this <device> from the scope above. Check the sources.”
 - **Screen readers:** announce each finished answer once through a polite live region. Focus stays in the composer after sending.
 - **Copy:** no "AI", sparkle icon, avatar or exclamation marks. Address the reader as "you".
+
+## Web sources
+
+The **Web sources…** dialog opens with an empty search field. The reader can search English Wikipedia or supply a public HTTPS page address. The dialog identifies the receiving site and the field that supplies the request. Typing edits the field locally. **Search Wikipedia** or **Read page** sends the request. The reader can cancel while it is in progress.
+
+Each result shows its publisher, linked title and passage. On a device with local answers, the reader can include up to three passages using **Use in answers**. The button count and composer disclosure reflect the selection. Answer citations identify web pages and their publishers separately from document passages. Opening a web citation visits its public source. Changing document scope or starting a new conversation clears the web results and selected passages.

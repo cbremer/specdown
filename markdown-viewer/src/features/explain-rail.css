@@ -191,3 +191,97 @@
     display: none !important;
   }
 }
+
+.explain-web-scrim {
+  box-sizing: border-box;
+  bottom: auto;
+  height: 100%;
+}
+.explain-web-form [hidden] {
+  display: none;
+}
+.explain-web-form,
+.explain-web-form label,
+.explain-web-results,
+.explain-web-results li {
+  display: grid;
+  gap: var(--space-2);
+}
+.explain-web-form {
+  gap: var(--space-3);
+}
+.explain-web-form input,
+.explain-web-form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: var(--space-2);
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font: inherit;
+}
+.explain-web-form p,
+.explain-web-dialog [role='status'] {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+.explain-web-form button {
+  justify-self: start;
+  min-height: var(--touch-target);
+}
+.explain-web-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.explain-web-results li {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border-color);
+  overflow-wrap: anywhere;
+}
+.explain-web-results li p {
+  margin: 0;
+}
+.explain-web-dialog a,
+.explain-web-citation .sd-source-label {
+  color: var(--accent-color);
+  text-decoration: underline;
+}
+.explain-web-results label {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  gap: var(--space-2);
+}
+.explain-web-citation .explain-quote {
+  white-space: normal;
+}
+@media (max-height: 36rem) {
+  .explain-web-dialog {
+    max-height: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .explain-web-dialog .sd-modal-close {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+@media (max-height: 22rem) {
+  .explain-web-scrim {
+    padding-block: 0;
+  }
+  .explain-web-dialog {
+    overflow-y: auto;
+  }
+  .explain-web-dialog .sd-modal-header,
+  .explain-web-dialog .sd-modal-body {
+    padding-block: var(--space-2);
+  }
+  .explain-web-dialog .sd-modal-body {
+    overflow: visible;
+  }
+}

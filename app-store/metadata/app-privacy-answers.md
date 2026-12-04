@@ -7,6 +7,8 @@ Evidence: code audit 2026-09-29 of `markdown-viewer/src`, `desktop/main.js`,
 
 ## App Privacy ("nutrition label")
 
+For the Explain web-sources candidate, an explicit Wikipedia search sends the reader's entered words to English Wikipedia. Reading a supplied public URL sends the request directly to its publisher. The destination also receives ordinary connection data such as the IP address. SpecDown omits credentials, referrer, document and conversation from retrieval. It holds passages in conversation memory and generates supported answers on the device. Review the questionnaire for the candidate carrying this feature against [the policy source](../../markdown-viewer/public/privacy.html) and [Wikimedia's retention guidelines](https://foundation.wikimedia.org/wiki/Legal:Wikimedia_Foundation_Data_Retention_Guidelines).
+
 - **Proposed: Data Not Collected.** No analytics/ads/crash SDKs; `PrivacyInfo.xcprivacy`
   declares `NSPrivacyTracking=false`, no collected data types.
 - User-initiated fetches (web/GitHub links via `file-loading.js`, `landing.js`,

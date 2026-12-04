@@ -11,3 +11,4 @@ SpecDown’s shared viewer provides narration, source navigation, a Mermaid sequ
 | November 30, 2026 | [Session 03 · Explain the bundled Diagram Showcase](2026-11-30-tasks-session-03-showcase-explain.md) |
 | November 30, 2026 | [Session 04 · iPhone Explain follow-up field](2026-11-30-tasks-session-04-iphone-explain-composer.md) |
 | December 4, 2026 | [Session 05 · Explain conversations and optional web search](2026-12-04-tasks-session-05-explain-conversations.md) |
+| December 4, 2026 | [Session 06 · Opt-in retrieval and cited answers](2026-12-04-tasks-session-06-explain-web-sources.md) |

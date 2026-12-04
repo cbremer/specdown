@@ -69,7 +69,7 @@ interface SpecdownOpenFailure {
 
 type ExplainRequest = {
   requestId: string;
-  excerpts: Array<{id: string; text: string}>;
+  excerpts: Array<{id: string; text: string; kind?: 'document' | 'web'}>;
   question: string;
   history: Array<{role: 'user' | 'assistant'; text: string; sourceIds?: string[]}>;
 };
