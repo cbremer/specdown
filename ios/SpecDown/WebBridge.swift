@@ -128,7 +128,7 @@ final class WebBridge: NSObject, ObservableObject, WKScriptMessageHandler {
             if readerMenuHasSelection != hasSelection { readerMenuHasSelection = hasSelection }
         case "readerSpeech":
             if let command = body["command"] as? [String: Any] { reader.speech(command) }
-        case "explainAvailable", "askExplain", "cancelExplain":
+        case "explainAvailable", "askExplain", "cancelExplain", "askDiagramWalk", "resetDiagramWalk":
             if let data { reader.explain(action: action, data: data) }
         case "openURLInput":
             guard let webView, let data,

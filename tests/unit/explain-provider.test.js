@@ -204,3 +204,40 @@ it('rejects citations to unchecked web passages', async () => {
     'matched to the selected sources'
   );
 });
+
+const nativeWalkInput = {
+  sessionId: 'testchart',
+  selectedNodeId: 'source',
+  question: 'Which path comes next?',
+  graph: {
+    nodes: ['source', 'middle', 'target'].map((id) => ({ id, label: id })),
+    edges: [
+      { id: 'first', from: 'source', to: 'middle', label: 'hit' },
+      { id: 'second', from: 'middle', to: 'target', label: '' },
+    ],
+  },
+};
+
+it('accepts a verified ordered path and rejects reversed, incomplete or foreign tool replies', async () => {
+  const ask = jest.fn();
+  window.specdown = { askDiagramWalk: ask };
+  const signal = new AbortController().signal;
+  const valid = {
+    direction: 'path',
+    anchorNodeId: 'source',
+    edgeIds: ['first', 'second'],
+  };
+  ask.mockResolvedValueOnce(valid);
+  expect(await askDiagramWalk(nativeWalkInput, signal)).toEqual(valid);
+  for (const invalid of [
+    { ...valid, edgeIds: ['second', 'first'] },
+    { ...valid, edgeIds: ['first', 'alien'] },
+    { ...valid, anchorNodeId: 'middle', edgeIds: ['second'] },
+    { ...valid, direction: 'incoming' },
+    { ...valid, edgeIds: [] },
+    {},
+  ]) {
+    ask.mockResolvedValueOnce(invalid);
+    expect(await askDiagramWalk(nativeWalkInput, signal)).toBeNull();
+  }
+});

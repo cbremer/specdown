@@ -155,6 +155,10 @@ handleTrustedIpc('ask-explain', (event, input, token) => {
   if (!reader?.askExplain) throw new Error('Local explanations are unavailable.');
   return reader.askExplain(input);
 });
+handleTrustedIpc('ask-diagram-walk', (event, input, token) =>
+  readerFor(event, token)?.askDiagramWalk?.(input) ?? {});
+handleTrustedIpc('reset-diagram-walk', (event, id, token) =>
+  readerFor(event, token)?.resetDiagramWalk?.(id) ?? false);
 handleTrustedIpc('cancel-explain', (event, id, token) =>
   readerFor(event, token)?.cancelExplain?.(id) ?? false);
 

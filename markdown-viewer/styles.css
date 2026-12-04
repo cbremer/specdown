@@ -4537,3 +4537,122 @@ pre.scope-mark {
     display: none !important;
   }
 }
+
+/* Flowchart walkthrough: keep the verified route and its composer in one viewport. */
+.diagram-walk-enabled {
+    inset: auto;
+    top: var(--diagram-walk-top, 0);
+    left: var(--diagram-walk-left, 0);
+    width: var(--diagram-walk-width, 100%);
+    height: var(--diagram-walk-height, 100%);
+}
+.diagram-walk-enabled .fullscreen-content {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.diagram-walk-enabled .fullscreen-controls {
+    position: static;
+    justify-self: end;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    margin: var(--space-1);
+    flex-shrink: 0;
+}
+.diagram-walk-enabled .fullscreen-diagram-wrapper { min-height: 0; }
+.diagram-walk-enabled .fullscreen-minimap { grid-row: 2; grid-column: 1; }
+.diagram-walk-enabled .fullscreen-controls .zoom-range { width: clamp(2rem, 9vw, 6rem); }
+.diagram-walk-panel {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-top: 1px solid var(--border-color);
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-2) max(var(--space-3),env(safe-area-inset-right)) max(var(--space-2),env(safe-area-inset-bottom)) max(var(--space-3),env(safe-area-inset-left));
+    justify-items: stretch;
+    max-height: calc(var(--diagram-walk-height, 100vh) * 0.52);
+    min-height: 0;
+    overflow: auto;
+}
+.diagram-walk-header, .diagram-walk-form, .diagram-walk-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+.diagram-walk-header { justify-content: space-between; }
+.diagram-walk-topic { overflow-wrap: anywhere; }
+.diagram-walk-actions { flex-shrink: 0; }
+.diagram-walk-panel [hidden], .diagram-walk-answer:empty { display: none; }
+.diagram-walk-answer {
+    margin: 0;
+    overflow: auto;
+    max-height: 4.5em;
+    white-space: pre-line;
+    font-size: 0.9375rem;
+}
+.diagram-walk-form input, .diagram-walk-panel button {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font: inherit;
+    padding: var(--space-2) var(--space-3);
+}
+.diagram-walk-form input {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 16px;
+    background: var(--bg-primary);
+}
+.diagram-walk-panel button {
+    background: var(--bg-tertiary);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.diagram-walk-form button:enabled { background: var(--accent-color); color: var(--text-on-accent); }
+.diagram-walk-panel button:disabled { color: var(--text-secondary); cursor: default; }
+.diagram-walk-panel :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.diagram-wrapper [data-walk-node], .fullscreen-diagram-wrapper [data-walk-node] { cursor: pointer; }
+.fullscreen-diagram-wrapper [data-walk-node][data-walk-active] > :is(rect, polygon, circle, ellipse, path),
+.fullscreen-diagram-wrapper [data-walk-node]:focus-visible > :is(rect, polygon, circle, ellipse, path),
+.fullscreen-diagram-wrapper [data-walk-node][aria-pressed="true"] > :is(rect, polygon, circle, ellipse, path) {
+    stroke: var(--accent-color) !important;
+    stroke-width: 3px !important;
+    vector-effect: non-scaling-stroke;
+}
+.fullscreen-diagram-wrapper [data-walk-active="edge"] {
+    stroke: var(--accent-color) !important;
+    stroke-width: 4px !important;
+    vector-effect: non-scaling-stroke;
+}
+.fullscreen-diagram-wrapper [aria-pressed="true"] > :is(rect, polygon, circle, ellipse, path) {
+    stroke-dasharray: 6 2;
+}
+@media (pointer: coarse) {
+    .diagram-walk-panel button, .diagram-walk-form input { min-height: 44px; }
+}
+@media (max-height: 24rem) {
+    .diagram-walk-enabled .zoom-range-label { display: none; }
+    .diagram-walk-panel { gap: var(--space-1); }
+}
+
+/* A landscape software keyboard can leave a wide, very shallow viewport. */
+@media (min-width: 34rem) {
+    .diagram-walk-short .fullscreen-content {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    .diagram-walk-short .fullscreen-controls { grid-column: 1 / -1; justify-self: end; }
+    .diagram-walk-short .diagram-walk-panel {
+        max-height: none;
+        border-top: none;
+        border-left: 1px solid var(--border-color);
+        align-content: start;
+        gap: var(--space-1);
+    }
+    .diagram-walk-short .diagram-walk-answer { max-height: 3em; }
+    .diagram-walk-short .diagram-walk-actions button { padding: var(--space-1); }
+}
