@@ -1,0 +1,5 @@
+Read aloud and explore the source
+
+• Listen to selected text or read from the current heading. Follow the sentence highlight and adjust playback speed.
+• Ask about a passage with Explain on supported devices with Apple Intelligence available. Open the cited source or ask a follow-up.
+• Step through a supported Mermaid sequence diagram to see who sends each message.

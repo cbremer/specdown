@@ -21,19 +21,22 @@ SCENES = {
     "08-light": None,
 }
 
-def render(raw, output, device, chrome):
+def render(raw, output, device, chrome, *, scenes=SCENES, template_order=None,
+           gallery=None, canvas_size=None):
     style = json.loads(Path(__file__).with_name("gallery-style.json").read_text())
-    folder = output / device
+    gallery = gallery or device
+    folder = output / gallery
     folder.mkdir(parents=True, exist_ok=True)
     entries = []
-    for name, caption in SCENES.items():
+    for name, caption in scenes.items():
         order = int(name[:2])
         capture = raw / f"{device}-{name}.png"
-        key = style["templateFor"][device][str(order)]
+        key = style["templateFor"][device][str(template_order or order)]
         css = style["templates"][key]
         headline, subtitle = caption or style["captions"][str(order)]
         with Image.open(capture) as frame:
-            width, height = frame.size
+            capture_size = frame.size
+            width, height = canvas_size or capture_size
             assert len(frame.convert("RGB").resize((80, 80)).getcolors(6400)) > 25, f"Blank {capture.name}"
         encoded = base64.b64encode(capture.read_bytes()).decode()
         page = ('<!doctype html><meta charset="utf-8"><style>' + css
@@ -58,9 +61,11 @@ def render(raw, output, device, chrome):
                 assert image.size == (width, height)
                 assert image.getpixel((0, 0))[:3] == (14, 23, 42)
                 image.convert("RGB").save(final, optimize=True)
-        entries.append(dict(file=f"{device}/{final.name}", size=[width, height], headline=headline,
+        entries.append(dict(file=f"{gallery}/{final.name}", size=[width, height], headline=headline,
                             subtitle=subtitle, sha256=sha256(final.read_bytes()).hexdigest(),
                             captureSha256=sha256(capture.read_bytes()).hexdigest()))
+        if canvas_size:
+            entries[-1].update(captureFile=capture.name, captureSize=list(capture_size))
     (folder / "manifest.json").write_text(json.dumps(entries, indent=2) + "\n")
 
 if __name__ == "__main__":

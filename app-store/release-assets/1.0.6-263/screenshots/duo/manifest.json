@@ -1,0 +1,24 @@
+[
+  {
+    "file": "duo/09-read-aloud.png",
+    "size": [
+      2853,
+      2007
+    ],
+    "headline": "Listen as you read",
+    "subtitle": "Follow the sentence and set your pace",
+    "sha256": "7e434d3ddc7ff4bf83a44f475364e9466ccd3e219950f7602bf6f5e951de834f",
+    "captureSha256": "5cd6e16e56ea1199e69c52fa0e4f4796dfbd7445804b82e91eebfd47318414d2"
+  },
+  {
+    "file": "duo/10-explain.png",
+    "size": [
+      2853,
+      2007
+    ],
+    "headline": "Follow a sequence diagram",
+    "subtitle": "See who sends each message, step by step",
+    "sha256": "3251e119c12c17749c728dabbf9152e4fbeaaf8fec1fe12cd550e8efe1eb2796",
+    "captureSha256": "03ab1db8118a0e0b763a8c334311528ce8ef340a6765c172cac42d4448671e02"
+  }
+]

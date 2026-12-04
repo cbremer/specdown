@@ -1,0 +1,24 @@
+[
+  {
+    "file": "ipad/09-read-aloud.png",
+    "size": [
+      2064,
+      2752
+    ],
+    "headline": "Listen as you read",
+    "subtitle": "Follow the sentence and set your pace",
+    "sha256": "2dc6339ce6c0f7b6edd4c334e71b9a6053cfaef9d7176c03fc7c3ee7ec137ec6",
+    "captureSha256": "37feb601f178d6131f2f6131e60f6d6bd47674439668917b58aef356250cab5a"
+  },
+  {
+    "file": "ipad/10-explain.png",
+    "size": [
+      2064,
+      2752
+    ],
+    "headline": "Follow a sequence diagram",
+    "subtitle": "See who sends each message, step by step",
+    "sha256": "addf07e00b71f4aa13d447ff36acbea43dee49af604aa3b77c834b47b6fef7a6",
+    "captureSha256": "48f841368243c3379eb5d1af6bd91087f9ec018438759b634f833722e0a87131"
+  }
+]
