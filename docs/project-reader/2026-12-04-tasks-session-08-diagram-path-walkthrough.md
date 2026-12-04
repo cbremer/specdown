@@ -25,3 +25,5 @@ The new viewer traced all six expected routes in a real Chromium run using the M
 Additional graph tests cover parallel labeled edges to the same destination, a unique two-hop route, ambiguous routes, and changing the selected node or document during an in-flight answer.
 
 An iPhone 17 Pro Max simulator on iOS 26.4 also exercised the actual software keyboard. The test tapped **Cache hit?**, typed **What if no?**, tapped Send, then asked **What about the other branch?**. The screenshots showed only the PostgreSQL arrow for the first answer and only the Redis arrow for the follow-up. Send was visible above the keyboard for both taps.
+
+A further native simulator run exposed a dependency on the model for plainly labeled branches. Apple reported the model available but logged a missing safety-model prompt template at generation time. That first candidate traced only the incoming sensor question in this environment. The revised viewer resolves ordinary “on [branch]” questions, branch switches, action inflections and outgoing result questions directly against the diagram. Questions about unrecorded facts still produce no route.
