@@ -70,6 +70,11 @@ function explainDeviceName() {
   return /Mac/i.test(navigator.platform) ? 'Mac' : 'device';
 }
 
+/** @param {number} count */
+function explainWebPassageCount(count) {
+  return `${count} web ${count === 1 ? 'passage' : 'passages'}`;
+}
+
 /** @param {ExplainRailScope[]} scopes @param {HTMLElement} panel @param {Range|null} originalSelection @param {Element|null} opener */
 function createExplainRail(scopes, panel, originalSelection, opener) {
   const context = captureDocumentContext();
@@ -186,9 +191,10 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
   function updateComposer() {
     form.hidden =
       !available || stale || (!scope.excerpts.length && !web.selected.length);
-    composerNote.textContent = web.selected.length
-      ? `Generated on this ${explainDeviceName()} using the document and selected web passages. Check the sources.`
-      : `Generated on this ${explainDeviceName()} from the scope above. Check the sources.`;
+    const nextSources = web.selected.length
+      ? `${explainWebPassageCount(web.selected.length)} selected.`
+      : 'Document only. Find web sources to add a passage.';
+    composerNote.textContent = `Answers on this ${explainDeviceName()} · ${nextSources}`;
     newConversationButton.disabled = available === null || stale;
     const prompt = conversation.childElementCount
       ? 'Ask a follow-up'
@@ -456,6 +462,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
     if (question)
       turn.append(explainElement('p', 'sd-turn-question', question));
     const response = explainElement('div', 'explain-response');
+    const suppliedSources = explainElement('p', 'sd-turn-status');
     turn.append(response);
     conversation.append(turn);
 
@@ -470,9 +477,10 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
       );
       response.replaceChildren(
         explainElement('p', 'sd-turn-status', message),
+        suppliedSources,
         retry
       );
-      live.textContent = message;
+      live.textContent = message + ' ' + suppliedSources.textContent;
       rememberTurn(message);
       if (focused) retry.focus();
     }
@@ -492,12 +500,20 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         historyBeforeTurn
       );
       if (!evidence.excerpts.length) return;
+      const webCount = evidence.excerpts.filter((e) => e.kind === 'web').length;
+      const passages = explainWebPassageCount(webCount);
+      suppliedSources.textContent = webCount
+        ? `${passages} supplied for this answer.`
+        : 'Document only.';
       priorHistory = evidence.history;
       const request = new AbortController();
       pending = request;
       pendingQuestion = question;
       updateComposer();
-      live.textContent = '';
+      const pendingMessage = webCount
+        ? `Writing with ${passages}…`
+        : 'Writing from the document…';
+      live.textContent = pendingMessage;
       const writing = explainElement('div', 'explain-pending');
       const stop = explainButton('Stop', () => {
         request.abort();
@@ -506,7 +522,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         updateComposer();
       });
       writing.append(
-        explainElement('span', 'sd-turn-status', 'Writing an answer…'),
+        explainElement('span', 'sd-turn-status', pendingMessage),
         stop
       );
       const focused = response.contains(document.activeElement);
@@ -546,11 +562,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         const cards = explainElement('div', 'sd-sources');
         cards.id = 'explain-sources-' + ++explainSourceListId;
         cards.hidden = true;
-        const documentPrefix = evidence.sources.some(
-          (source) => source.kind === 'web'
-        )
-          ? 'Document · '
-          : '';
+        const documentPrefix = webCount ? 'Document · ' : '';
         citations.forEach((excerpt, index) => {
           const number = index + 1;
           if (excerpt.kind === 'web') {
@@ -617,8 +629,16 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
           explainButton('Listen', () => readAloudListen(text)),
           copy
         );
+        const webCitations = citations.filter((e) => e.kind === 'web').length;
+        const citationKind =
+          webCitations === 0
+            ? 'Document sources'
+            : webCitations === citations.length
+              ? 'Web sources'
+              : 'Document and web sources';
+        const citationLabel = `${citationKind} · ${citations.length}`;
         if (citations.length) {
-          const toggle = explainButton(`Sources · ${citations.length}`, () => {
+          const toggle = explainButton(citationLabel, () => {
             cards.hidden = !cards.hidden;
             toggle.setAttribute('aria-expanded', String(!cards.hidden));
           });
@@ -628,6 +648,11 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         }
         const hadStopFocus = document.activeElement === stop;
         response.replaceChildren(answer, actions, cards);
+        if (!citations.length) response.append(suppliedSources);
+        else if (webCount && !webCitations)
+          response.append(
+            explainElement('p', 'sd-turn-status', 'No web passage was cited.')
+          );
         if (evidence.documentLimited)
           response.append(
             explainElement(
@@ -642,7 +667,10 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
           text,
           citations.map((excerpt) => excerpt.id)
         );
-        live.textContent = text;
+        live.textContent =
+          text +
+          ' ' +
+          (citations.length ? citationLabel : suppliedSources.textContent);
         if (hadStopFocus) input.focus({ preventScroll: true });
         if (nearEnd) thread.scrollTop = thread.scrollHeight;
       } catch (error) {

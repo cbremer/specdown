@@ -38,14 +38,14 @@ export function createExplainWebDialog(modelAvailable, getDraft, changed) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'sd-turn-action explain-web-open';
-  button.textContent = 'Web sources…';
+  button.textContent = 'Find web sources…';
   button.setAttribute('aria-haspopup', 'dialog');
   button.addEventListener('click', open);
 
   function updateSelection() {
     button.textContent = selected.length
-      ? `Web sources · ${selected.length}`
-      : 'Web sources…';
+      ? `Edit web sources (${selected.length})…`
+      : 'Find web sources…';
     changed();
   }
 
@@ -235,6 +235,10 @@ export function createExplainWebDialog(modelAvailable, getDraft, changed) {
         status.textContent = results.length
           ? `${results.length} ${results.length === 1 ? 'passage' : 'passages'} found.`
           : 'No passages found.';
+        if (results.length && modelAvailable())
+          status.append(
+            ' Select a passage to include it in your next question.'
+          );
       } catch {
         if (pending !== request) return;
         results = [];

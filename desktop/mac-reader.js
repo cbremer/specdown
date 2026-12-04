@@ -33,6 +33,14 @@ function explanationData(input) {
       (entry.kind !== undefined &&
         entry.kind !== 'document' &&
         entry.kind !== 'web') ||
+      (entry.publisherLabel !== undefined &&
+        (entry.kind !== 'web' ||
+          !boundedText(entry.publisherLabel, 120) ||
+          !entry.publisherLabel.trim())) ||
+      (entry.format !== undefined &&
+        (entry.format !== 'mermaid-flowchart' ||
+          entry.kind === 'web' ||
+          !validId(entry.diagramId))) ||
       !boundedText(entry.text, 1000) ||
       !entry.text.trim()
     )
@@ -44,6 +52,10 @@ function explanationData(input) {
       id: entry.id,
       text: entry.text,
       ...(entry.kind ? { kind: entry.kind } : {}),
+      ...(entry.publisherLabel ? { publisherLabel: entry.publisherLabel } : {}),
+      ...(entry.format
+        ? { format: entry.format, diagramId: entry.diagramId }
+        : {}),
     });
   }
   const question = input.question ?? '';

@@ -105,9 +105,11 @@ describe('Explain web sources', () => {
     expect(askExplain.mock.lastCall[0].excerpts).toContainEqual({
       id: expect.any(String),
       kind: 'web',
+      publisherLabel: wikiResult.publisher,
       text: wikiResult.text,
     });
     const answer = rail.querySelector('.explain-turn:last-child');
+    expect(findWebButton('Document and web sources · 2', answer)).toBeDefined();
     expect(answer.querySelector('.explain-answer').textContent).toContain(
       'Document (Source 1)\nThe club meets Friday.\n\nWeb (Source 2)\nEarth casts a shadow.'
     );
@@ -123,11 +125,62 @@ describe('Explain web sources', () => {
     );
     findWebButton('New conversation', rail).click();
     expect(rail.querySelector('.explain-web-open').textContent).toBe(
-      'Web sources…'
+      'Find web sources…'
     );
     expect(
       openWebDialog().querySelectorAll('.explain-web-results li')
     ).toHaveLength(0);
+    expect(searchExplainWeb).toHaveBeenCalledTimes(1);
+  });
+
+  it('labels pending evidence and each finished answer independently of later source changes', async () => {
+    await openReader();
+    const original = rail.querySelector('.explain-turn');
+    expect(findWebButton('Document sources · 1', original)).toBeDefined();
+    const dialog = openWebDialog();
+    setWebField(dialog.querySelector('input'), 'lunar eclipse');
+    findWebButton('Search Wikipedia', dialog).click();
+    await settleWebDialog();
+    const checkbox = dialog.querySelector('input[type=checkbox]');
+    checkbox.click();
+    dialog.querySelector('[aria-label="Close"]').click();
+    expect(rail.querySelector('.sd-composer-note').textContent).toContain(
+      '1 web passage selected.'
+    );
+    let finish;
+    askExplain.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    const field = rail.querySelector('textarea');
+    setWebField(field, 'When does the club meet?');
+    field.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    const second = rail.querySelector('.explain-turn:last-child');
+    expect(second.textContent).toContain('Writing with 1 web passage…');
+    const docId = askExplain.mock.lastCall[0].excerpts[0].id;
+    finish({ text: 'The club meets Friday.', sourceIds: [docId] });
+    await settleWebDialog();
+    expect(findWebButton('Document sources · 1', second)).toBeDefined();
+    expect(second.textContent).toContain('No web passage was cited.');
+
+    askExplain.mockImplementationOnce(async ({ excerpts }) => ({
+      text: wikiResult.text,
+      sourceIds: [excerpts.find((e) => e.kind === 'web').id],
+    }));
+    setWebField(field, 'What makes an eclipse?');
+    field.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await settleWebDialog();
+    const third = rail.querySelector('.explain-turn:last-child');
+    const changed = openWebDialog();
+    changed.querySelector('input[type=checkbox]').click();
+    changed.querySelector('[aria-label="Close"]').click();
+    expect(rail.querySelector('.sd-composer-note').textContent).toContain(
+      'Document only.'
+    );
+    expect(findWebButton('Web sources · 1', third)).toBeDefined();
+    expect(findWebButton('Document sources · 1', original)).toBeDefined();
     expect(searchExplainWeb).toHaveBeenCalledTimes(1);
   });
 
@@ -264,6 +317,10 @@ describe('Explain web sources', () => {
     expect(
       askExplain.mock.lastCall[0].excerpts.some((p) => p.kind === 'web')
     ).toBe(true);
+    const response = rail.querySelector('.explain-turn:last-child');
+    expect(response.textContent).toContain(
+      '1 web passage supplied for this answer.'
+    );
     dialog = openWebDialog();
     dialog.querySelector('input[type=checkbox]').click();
     dialog.querySelector('[aria-label="Close"]').click();
@@ -273,6 +330,7 @@ describe('Explain web sources', () => {
     expect(
       askExplain.mock.lastCall[0].excerpts.every((p) => p.kind !== 'web')
     ).toBe(true);
+    expect(response.textContent).toContain('Document only.');
     const detached = findWebButton('Retry', rail);
     const calls = askExplain.mock.calls.length;
     findWebButton('New conversation', rail).click();
