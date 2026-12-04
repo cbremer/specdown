@@ -30,6 +30,9 @@ function explanationData(input) {
     if (
       !validId(entry?.id) ||
       ids.has(entry.id) ||
+      (entry.kind !== undefined &&
+        entry.kind !== 'document' &&
+        entry.kind !== 'web') ||
       !boundedText(entry.text, 1000) ||
       !entry.text.trim()
     )
@@ -37,7 +40,11 @@ function explanationData(input) {
     total += entry.text.length;
     if (total > 6000) return null;
     ids.add(entry.id);
-    excerpts.push({ id: entry.id, text: entry.text });
+    excerpts.push({
+      id: entry.id,
+      text: entry.text,
+      ...(entry.kind ? { kind: entry.kind } : {}),
+    });
   }
   const question = input.question ?? '';
   const history = input.history ?? [];

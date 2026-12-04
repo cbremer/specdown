@@ -107,3 +107,100 @@ it('recognizes only exact public messages inside the Electron request error', ()
     explainFailureMessage(new Error(prefix + known + ' Debug details'))
   ).toBe('The on-device explanation could not be completed. Try again.');
 });
+
+it.each(['Mac', 'iOS'])(
+  'sends only selected passage data and origin, and returns verified IDs in citation order on %s',
+  async (platform) => {
+    const web = {
+      id: 'web-1',
+      kind: 'web',
+      text: 'Quartz holds reservations for 47 minutes.',
+      url: 'https://atlas.org/guide',
+      publisher: 'Atlas Press',
+      title: 'Guide',
+    };
+    const previous = {
+      role: 'assistant',
+      text: 'Quartz.',
+      sourceIds: ['web-1', 'b1'],
+    };
+    const mixed = {
+      ...input,
+      excerpts: [
+        { ...input.excerpts[0], kind: 'document', reveal: () => {} },
+        web,
+      ],
+      history: [{ ...previous, url: web.url }],
+    };
+    const respond = jest.fn(() => ({
+      text: 'The two sources give different times.',
+      sourceIds: ['web-1', 'b1', 'web-1'],
+      url: 'https://unverified.org',
+    }));
+    const capture = jest.fn();
+    if (platform === 'Mac') {
+      window.specdown = {
+        askExplain: async (request) => {
+          capture(request);
+          return respond();
+        },
+      };
+    } else {
+      window.iosNative = true;
+      window.webkit = {
+        messageHandlers: {
+          specdown: {
+            postMessage: ({ data }) => {
+              capture(data);
+              window.specdownExplainResult(data.requestId, respond());
+            },
+          },
+        },
+      };
+    }
+    const actual = await askExplain(mixed, new AbortController().signal);
+    expect(capture.mock.lastCall[0]).toEqual({
+      requestId: expect.any(String),
+      question: input.question,
+      excerpts: [
+        input.excerpts[0],
+        { id: web.id, text: web.text, kind: 'web' },
+      ],
+      history: [previous],
+    });
+    expect(actual).toEqual({
+      text: 'The two sources give different times.',
+      sourceIds: ['web-1', 'b1'],
+    });
+  }
+);
+
+it('rejects an ambiguous passage ID and an unknown source kind before sending', async () => {
+  window.specdown = { askExplain: jest.fn() };
+  const doc = input.excerpts[0];
+  for (const excerpts of [
+    [doc, { ...doc, kind: 'web' }],
+    [{ ...doc, kind: 'unknown' }],
+  ]) {
+    await expect(
+      askExplain({ ...input, excerpts }, new AbortController().signal)
+    ).rejects.toThrow('selected sources');
+  }
+  expect(window.specdown.askExplain).not.toHaveBeenCalled();
+});
+
+it('rejects citations to unchecked web passages', async () => {
+  window.specdown = {
+    askExplain: async () => ({ text: 'A claim.', sourceIds: ['unused-web'] }),
+  };
+  const mixed = {
+    ...input,
+    excerpts: [
+      ...input.excerpts,
+      { id: 'selected-web', text: 'Evidence.', kind: 'web' },
+    ],
+  };
+  await expect(askExplain(mixed, new AbortController().signal)).rejects.toThrow(
+    'matched to the selected sources'
+  );
+});
