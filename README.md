@@ -110,7 +110,7 @@ Choose **Explain…** (⌥⌘E or Ctrl+Alt+E) to open the right rail. On wide sc
 
 Choose **New conversation** to clear the thread and draft while keeping the current source open. To check a cited answer, open **Sources** or ask which passage a source number refers to.
 
-Choose **Web sources…** to search English Wikipedia or read a public HTTPS page. Review the search words or address, then submit. All platforms show the retrieved passages and their original links. On Apple devices with local explanations available, check **Use in answers**, close the dialog and ask your question. Explain can cite both the open document and the selected web passages. **New conversation** clears the web sources. Some publishers prevent other apps from reading their pages.
+Explain uses the passages in the selected document scope. For a question such as “What is Postgres?”, Explain tells you when the selected passages do not mention it. Choose **Listen** on an answer to hear it aloud.
 
 Use the [desktop build and device test guide](docs/project-reader/2026-11-27-tasks-session-01-reader-acceptance.md) to try the Dev builds with a sample spec.
 

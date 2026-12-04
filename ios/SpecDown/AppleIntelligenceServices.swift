@@ -196,16 +196,95 @@ struct ReaderExplanationInput {
         return subject
     }
 
-    private var conversationTopic: String? {
-        if let topic = Self.namedTopic(question) { return topic }
-        guard Self.matches(question, Self.contextWord) else { return nil }
+    // Document-level questions can be answered by the source as a whole. A direct
+    // request about a name, in contrast, needs evidence for that particular name.
+    // Relational questions with qualifiers remain with the regular question reader.
+    private var explicitSubject: String? {
+        guard referencedNumbers.isEmpty, let topic = Self.namedTopic(question),
+              !Self.matches(topic, #"^(?:(?:doc(?:ument)?|file|text|source|article|section|passage|diagram|chart|sample)(?:\s+about)?|(?:(?:main|central|overall|key|basic)\s+)?(?:idea|point|purpose|topic|theme|message|takeaways?|summary|gist|overview)(?:\s+here)?)$"#),
+              !Self.matches(topic, #"\b(?:of|for|from|in|to|with|about|here|happening|described|used|called|doing|meant)\b"#)
+        else { return nil }
+        // “What is the main risk?” and “Who is responsible?” request properties
+        // that can be implicit in the passage. A lowercase bare identifier can be a
+        // reader's spelling of a name (“what is valkey”); broader descriptions
+        // without a name-like token still go to the evidence-backed reader.
+        let looksLikeName = topic.contains { $0.isUppercase || $0.isNumber }
+        if !looksLikeName && (topic.contains(where: \.isWhitespace) ||
+            Self.matches(question, #"^\s*(?:who\s+(?:is|are)|(?:what\s+(?:is|are)|explain|tell\s+me\s+about)\s+(?:a|an|the))\b"#)) {
+            return nil
+        }
+        return topic
+    }
+
+    /// Match complete words instead of a shared prefix (e.g. "Mars" vs "Marsh").
+    /// The case-sensitive acronym suffix accepts shortened labels such as Postgres
+    /// for PostgreSQL, following the same convention as the diagram reader.
+    private func passagesMentioning(_ subject: String, in sources: [Passage]) -> [Passage] {
+        let term = subject.split(whereSeparator: \.isWhitespace)
+            .map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"\s+"#)
+        let suffix = subject.count >= 4 ? "[A-Z]{0,4}" : ""
+        let pattern = #"(?<![\p{L}\p{N}_])(?i:"# + term + ")" + suffix + #"(?![\p{L}\p{N}_])"#
+        var followsHeading = false
+        return sources.filter { passage in
+            let afterHeading = followsHeading && passage.kind == .document && passage.diagramId == nil
+            followsHeading = passage.kind == .document && passage.diagramId == nil &&
+                Self.namesTopic(passage.text.trimmingCharacters(in: .whitespacesAndNewlines), topic: subject)
+            return afterHeading || passage.text.range(of: pattern, options: .regularExpression) != nil
+        }
+    }
+
+    func missingSubjectAnswer() -> [String: Any]? {
+        guard let subject = explicitSubject, questionPassages.isEmpty else { return nil }
+        return ["text": "The selected passages do not mention “\(subject)”.",
+                "sourceIds": [String](), "missingSubject": subject]
+    }
+
+    /// A document-identification request can always display its opening prose, and a
+    /// direct definition can quote the source itself. Do not present either as a
+    /// generated summary covering material outside the supplied excerpts.
+    func sourceIntroductionAnswer() -> [String: Any]? {
+        guard !usesWeb, referencedNumbers.isEmpty else { return nil }
+        let asksAboutDocument = Self.matches(question,
+            #"^\s*what(?:\s+is|['’]s)\s+(?:(?:this|the)\s+)?(?:doc(?:ument)?|file|article|passage|text)(?:\s+about)?\s*[.?!]*\s*$"#)
+        let subject = explicitSubject
+        guard asksAboutDocument || subject != nil else { return nil }
+        let allowed = questionPassages
+        let definition = subject.map { #"^"# + NSRegularExpression.escapedPattern(for: $0) +
+            #"\s+(?:is|are|means|refers to)\s+\S"# }
+        var definitions = [(Passage, String)]()
+        for passage in allowed where passage.diagramId == nil {
+            var opening: String?
+            passage.text.enumerateSubstrings(in: passage.text.startIndex..., options: .bySentences) {
+                sentence, _, _, stop in
+                guard let sentence else { return }
+                let quote = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let definition {
+                    if Self.matches(quote, definition) { definitions.append((passage, quote)) }
+                } else if quote.first?.isLetter == true, quote.split(whereSeparator: \.isWhitespace).count >= 4,
+                          quote.last.map({ ".!?。！？".contains($0) }) == true {
+                    opening = quote
+                    stop = true
+                }
+            }
+            if let opening {
+                return answer(text: "Opening passage: “\(opening)”", evidence: [(passage.choice, opening)])
+            }
+        }
+        guard definitions.count == 1, let (passage, quote) = definitions.first else { return nil }
+        return answer(text: quote, evidence: [(passage.choice, quote)])
+    }
+
+    private var conversationTopic: String? { Self.namedTopic(question) ?? referenceContext?.topic }
+
+    private var referenceContext: (topic: String, turns: ArraySlice<[String: Any]>)? {
+        guard Self.namedTopic(question) == nil, Self.matches(question, Self.contextWord) else { return nil }
         var i = history.count
         while i >= 2 {
             let reply = history[i - 1], previous = history[i - 2]
             guard reply["role"] as? String == "assistant",
                   let badges = reply["sourceBadges"] as? [String: String], !badges.isEmpty,
                   previous["role"] as? String == "user", let text = previous["text"] as? String else { break }
-            if let topic = Self.namedTopic(text) { return topic }
+            if let topic = Self.namedTopic(text) { return (topic, history[(i - 2)...]) }
             guard Self.matches(text, Self.contextWord), !Self.matches(text, Self.multipleSubjects) else { break }
             i -= 2
         }
@@ -351,7 +430,8 @@ struct ReaderExplanationInput {
             }
         }
         var seen = Set<String>()
-        return answer(text: text, evidence: sources.filter { seen.insert($0.id).inserted }.map { ($0.choice, $0.text) })
+        return answer(text: text, evidence: sources.filter { seen.insert($0.id).inserted }.map { ($0.choice, $0.text) },
+                      allowed: passages)
     }
 
     // An explicit publisher request restricts the evidence to that publisher.
@@ -410,7 +490,18 @@ struct ReaderExplanationInput {
             let broader = question.range(of: #"\b(other|others|all|rest|remaining)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
             return broader ? focused + passages.filter { item in !focused.contains { $0.id == item.id } } : focused
         }
-        return webQuestion?.sources ?? passages
+        if let web = webQuestion { return web.sources }
+        if let subject = explicitSubject { return passagesMentioning(subject, in: passages) }
+        // A generated overview may mention several entities. When the reader has
+        // since named a subject and received a cited answer, start with that
+        // subject’s passages for a pronoun follow-up.
+        if !usesWeb, let context = referenceContext {
+            guard !Self.matches(question, Self.multipleSubjects),
+                  !Self.matches(question, #"\b(?:elsewhere|others?|both|all)\b"#) else { return passages }
+            let focused = passagesMentioning(context.topic, in: passages)
+            if !focused.isEmpty { return focused }
+        }
+        return passages
     }
 
     func questionPrompt() throws -> String {
@@ -420,9 +511,10 @@ struct ReaderExplanationInput {
             if includeOrigins { item["origin"] = passage.kind.rawValue }
             return item
         }
+        let context = referencedNumbers.isEmpty ? referenceContext : nil
+        let turns = explicitSubject != nil ? [] : context.map { Array($0.turns) } ?? history
         var packet: [String: Any] = [
-            "excerpts": excerpts,
-            "history": history, "question": question
+            "excerpts": excerpts, "history": turns, "question": question
         ]
         if let topic = conversationTopic, Self.namedTopic(question) == nil, referencedNumbers.isEmpty {
             packet["subjectFromConversation"] = topic
@@ -464,7 +556,7 @@ struct ReaderExplanationInput {
             count += finding.evidence.count
             guard count <= 24 else { return invalid }
             let text = finding.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty, let sources = verifiedPassages(finding.evidence) else { return invalid }
+            guard !text.isEmpty, let sources = verifiedPassages(finding.evidence, in: questionPassages) else { return invalid }
             var references = [String]()
             for source in sources {
                 let number: Int
@@ -488,9 +580,18 @@ struct ReaderExplanationInput {
         return ["text": text, "sourceIds": cited]
     }
 
+    /// The single-passage generator sometimes emits an empty array slot next to
+    /// a real supporting quote. An empty slot provides no evidence. Every actual
+    /// quote must still verify, and no claims are displayed without one.
+    func answer(text: String, quotes: [String], from passage: Passage, needsClarification: Bool = false) -> [String: Any] {
+        let supplied = quotes.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return answer(text: text, evidence: supplied.map { (passage.choice, $0) }, needsClarification: needsClarification)
+    }
+
     // Verify a verbatim quote for each ID. Fail the whole answer if even one
     // citation is invalid, since removing that citation would leave an unsupported claim.
-    func answer(text: String, evidence: [(id: String, quote: String)], needsClarification: Bool = false) -> [String: Any] {
+    func answer(text: String, evidence: [(id: String, quote: String)], needsClarification: Bool = false,
+                allowed: [Passage]? = nil) -> [String: Any] {
         guard !evidence.isEmpty else {
             if needsClarification {
                 return ["text": "Which part of the previous answer or which source do you mean?",
@@ -501,13 +602,12 @@ struct ReaderExplanationInput {
         let invalid = ["error": "The explanation could not be verified against the selected sources. Try again."]
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.utf16.count <= 4000, evidence.count <= 24,
-              let sources = verifiedPassages(evidence) else { return invalid }
+              let sources = verifiedPassages(evidence, in: allowed ?? questionPassages) else { return invalid }
         return ["text": text, "sourceIds": sources.map(\.id)]
     }
 
-    private func verifiedPassages(_ evidence: [(id: String, quote: String)]) -> [Passage]? {
+    private func verifiedPassages(_ evidence: [(id: String, quote: String)], in allowed: [Passage]) -> [Passage]? {
         var sources = [Passage]()
-        let allowed = questionPassages
         for citation in evidence {
             let quote = citation.quote.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let excerpt = allowed.first(where: { $0.choice == citation.id }),
@@ -818,6 +918,8 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
             if let lookup = input.lookupAnswer() { return lookup }
             if let diagram = input.diagramTopicAnswer() { return diagram }
             if let web = input.selectedWebAnswer() { return web }
+            if let missing = input.missingSubjectAnswer() { return missing }
+            if let introduction = input.sourceIntroductionAnswer() { return introduction }
             if input.usesWeb {
                 let session = LanguageModelSession(instructions: """
                     Answer the question using the supplied evidence. The application labels passage origins document and web.
@@ -866,9 +968,8 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
                     // still provide supporting quotes, and every quote must match that passage.
                     let response = try await session.respond(to: prompt, generating: ReaderSinglePassageAnswer.self,
                         options: GenerationOptions(sampling: .greedy))
-                    result = input.answer(text: response.content.text,
-                                          evidence: response.content.quotes.map { (passage.choice, $0) },
-                                          needsClarification: response.content.needsClarification)
+                    result = input.answer(text: response.content.text, quotes: response.content.quotes,
+                                          from: passage, needsClarification: response.content.needsClarification)
                 } else {
                     let response = try await session.respond(to: prompt, generating: ReaderModelAnswer.self,
                         options: GenerationOptions(sampling: .greedy))

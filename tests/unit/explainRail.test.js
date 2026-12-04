@@ -55,6 +55,7 @@ describe('Explain rail', () => {
   });
 
   it('keeps the selected passage, citations, prior turns and answer narration together', async () => {
+    global.fetch.mockClear();
     openExplainRail(range);
     await settle();
     const first = askExplain.mock.calls[0][0];
@@ -74,7 +75,12 @@ describe('Explain rail', () => {
     button('Copy').click();
     expect(copyToClipboard).toHaveBeenCalledWith('It retries <twice>.');
     expect(window.getSelection().toString()).toBe('retries twice');
+    expect(readAloudListen).not.toHaveBeenCalled();
+    expect(rail().textContent).not.toMatch(
+      /Find web sources|Search Wikipedia/i
+    );
     button('Listen').click();
+    expect(readAloudListen).toHaveBeenCalledTimes(1);
     expect(readAloudListen).toHaveBeenCalledWith('It retries <twice>.');
     sendQuestion('Does that apply to permission errors?');
     sendQuestion('Duplicate');
@@ -89,6 +95,8 @@ describe('Explain rail', () => {
       },
     ]);
     expect(followup.excerpts).toEqual(first.excerpts);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(readAloudListen).toHaveBeenCalledTimes(1);
     expect(rail().querySelectorAll('.explain-turn')).toHaveLength(2);
     document.querySelector('.sd-rail-close').click();
     expect(document.activeElement).toBe(toggle);
@@ -241,6 +249,23 @@ describe('Explain rail', () => {
     );
     expect(button('Use whole document')).toBeDefined();
     expect(askExplain.mock.lastCall[0].history).toEqual([]);
+  });
+
+  it('displays a named subject miss without presenting a citation or retry', async () => {
+    openExplainRail(range);
+    await settle();
+    askExplain.mockResolvedValueOnce({
+      text: 'The selected passages do not mention “Zephyr”.',
+      sourceIds: [],
+      missingSubject: 'Zephyr',
+    });
+    sendQuestion('What is Zephyr?');
+    await settle();
+    const last = rail().querySelector('.explain-turn:last-child');
+    expect(last.querySelector('.explain-answer').textContent).toMatch(
+      /do not mention “Zephyr”/
+    );
+    expect(last.querySelector('.explain-citation,.explain-retry')).toBeNull();
   });
 
   it('shows the citation failure, hides unexpected error details and retries the same source', async () => {
@@ -417,7 +442,7 @@ describe('Explain rail', () => {
     expect(field.value).toBe('A draft');
     expect(askExplain).toHaveBeenCalledTimes(1);
     expect(rail().querySelector('.sd-composer-note').textContent).toMatch(
-      /Answers on this .+ · Document only\. Find web sources to add a passage\./
+      /^Answers on this .+ · Document only\.$/
     );
   });
 

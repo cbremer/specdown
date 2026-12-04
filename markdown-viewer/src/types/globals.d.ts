@@ -95,7 +95,7 @@ type DiagramWalkReply = {
   direction?: 'incoming' | 'outgoing' | 'path';
   edgeIds?: string[];
 };
-type ExplainReply = DiagramWalkReply & {available?: boolean; reason?: string; text?: string; sourceIds?: string[]; needsClarification?: boolean; error?: string};
+type ExplainReply = DiagramWalkReply & {available?: boolean; reason?: string; text?: string; sourceIds?: string[]; needsClarification?: boolean; missingSubject?: string; error?: string};
 
 interface SpecdownDesktopBridge {
   setReaderMenuState?: (available: boolean, hasSelection: boolean) => void;

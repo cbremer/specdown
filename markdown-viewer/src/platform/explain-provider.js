@@ -137,7 +137,7 @@ export async function explainAvailable() {
 
 /** @param {Omit<NativeExplainRequest,'requestId'>} input
  * @param {AbortSignal} signal
- * @returns {Promise<{text:string, sourceIds:string[], needsClarification?:boolean}>}
+ * @returns {Promise<{text:string, sourceIds:string[], needsClarification?:boolean, missingSubject?:string}>}
  */
 export async function askExplain(input, signal) {
   signal.throwIfAborted();
@@ -198,6 +198,19 @@ export async function askExplain(input, signal) {
           ? 'This answer couldn’t be matched to the selected sources.'
           : 'This answer couldn’t be matched to the document.'
       );
+    if (
+      !reply.sourceIds.length &&
+      typeof reply.missingSubject === 'string' &&
+      reply.missingSubject.length > 0 &&
+      reply.missingSubject.length <= 80 &&
+      input.question.includes(reply.missingSubject)
+    ) {
+      return {
+        text: `The selected passages do not mention “${reply.missingSubject}”.`,
+        sourceIds: [],
+        missingSubject: reply.missingSubject,
+      };
+    }
     if (!reply.sourceIds.length && reply.needsClarification === true)
       return {
         text: 'Which part of the previous answer or which source do you mean?',
