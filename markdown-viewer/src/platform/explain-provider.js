@@ -1,6 +1,8 @@
 // @ts-check
 import {
   bridgeAskExplain,
+  bridgeAskDiagramWalk,
+  bridgeResetDiagramWalk,
   bridgeCancelExplain,
   bridgeExplainAvailable,
 } from './bridge.js';
@@ -50,7 +52,7 @@ export function explainFailureMessage(error) {
     : 'The on-device explanation could not be completed. Try again.';
 }
 
-/** @param {'explainAvailable'|'askExplain'} action
+/** @param {'explainAvailable'|'askExplain'|'askDiagramWalk'} action
  * @param {{requestId:string} | NativeExplainRequest} data
  * @param {AbortSignal} [signal]
  * @returns {Promise<NativeExplainReply>}
@@ -211,4 +213,82 @@ export async function askExplain(input, signal) {
   } finally {
     signal.removeEventListener('abort', cancel);
   }
+}
+
+/** Run a graph-only question. A missing or invalid result leaves the shared reader in control.
+ * @param {Omit<Parameters<NonNullable<NonNullable<Window['specdown']>['askDiagramWalk']>>[0], 'requestId'>} input @param {AbortSignal} signal
+ * @returns {Promise<{edgeIds:string[],anchorNodeId:string,direction:'incoming'|'outgoing'|'path'}|null>}
+ */
+export async function askDiagramWalk(input, signal) {
+  signal.throwIfAborted();
+  const requestId = nextExplainRequestId();
+  const request = {
+    requestId,
+    sessionId: input.sessionId,
+    selectedNodeId: input.selectedNodeId,
+    question: input.question,
+    previousEdgeIds: input.previousEdgeIds || [],
+    graph: {
+      nodes: input.graph.nodes.map(({ id, label }) => ({ id, label })),
+      edges: input.graph.edges.map(({ id, from, to, label }) => ({
+        id,
+        from,
+        to,
+        label,
+      })),
+    },
+  };
+  const cancel = () => bridgeCancelExplain(requestId);
+  if (!window.iosNative)
+    signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const reply = window.iosNative
+      ? await requestIOSExplain('askDiagramWalk', request, signal)
+      : await bridgeAskDiagramWalk(request);
+    signal.throwIfAborted();
+    if (
+      !reply?.direction ||
+      !['incoming', 'outgoing', 'path'].includes(reply.direction) ||
+      !Array.isArray(reply.edgeIds) ||
+      !reply.edgeIds.length ||
+      reply.edgeIds.length > 24 ||
+      new Set(reply.edgeIds).size !== reply.edgeIds.length
+    )
+      return null;
+    const allowed = new Set([input.selectedNodeId]);
+    for (const e of input.graph.edges)
+      if (request.previousEdgeIds.includes(e.id)) {
+        allowed.add(e.from);
+        allowed.add(e.to);
+      }
+    if (!reply.anchorNodeId || !allowed.has(reply.anchorNodeId)) return null;
+    const edges = new Map(input.graph.edges.map((e) => [e.id, e]));
+    let cursor = reply.anchorNodeId;
+    for (const id of reply.edgeIds) {
+      const e = edges.get(id);
+      if (!e || (reply.direction === 'incoming' ? e.to : e.from) !== cursor)
+        return null;
+      if (reply.direction === 'path') cursor = e.to;
+    }
+    return {
+      edgeIds: reply.edgeIds,
+      anchorNodeId: reply.anchorNodeId,
+      direction: reply.direction,
+    };
+  } catch {
+    signal.throwIfAborted();
+    return null;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+/** @param {string} sessionId */
+export function resetDiagramWalk(sessionId) {
+  if (window.iosNative)
+    window.webkit?.messageHandlers?.specdown?.postMessage({
+      action: 'resetDiagramWalk',
+      data: { requestId: nextExplainRequestId(), sessionId },
+    });
+  else bridgeResetDiagramWalk(sessionId);
 }

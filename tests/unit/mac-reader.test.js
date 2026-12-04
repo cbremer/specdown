@@ -71,6 +71,47 @@ test('coalesces model discovery and relays only evidence from the current reques
   reader.dispose();
 });
 
+test('relays only displayed graph edges and scopes reset to its conversation', async () => {
+  const { reader, processes } = fixture();
+  const turn = {
+    requestId: 'walk-turn',
+    sessionId: 'walk-1',
+    selectedNodeId: 'a',
+    question: 'Where does it go?',
+    graph: {
+      nodes: [
+        { id: 'a', label: 'Entry' },
+        { id: 'b', label: 'Exit' },
+      ],
+      edges: [{ id: 'ab', from: 'a', to: 'b', label: 'pass' }],
+    },
+  };
+  const expected = {
+    anchorNodeId: 'a',
+    direction: 'outgoing',
+    edgeIds: ['ab'],
+  };
+  const answer = reader.askDiagramWalk(turn);
+  const [helper] = processes;
+  const id = helper.commands.at(-1).data.requestId;
+  reader.resetDiagramWalk('different-session');
+  helper.reply({ requestId: id, result: { ...expected, prose: 'ignore' } });
+  await expect(answer).resolves.toEqual(expected);
+
+  const expired = reader.askDiagramWalk(turn);
+  const oldId = helper.commands.at(-1).data.requestId;
+  reader.resetDiagramWalk('walk-1');
+  await expect(expired).resolves.toEqual({});
+  const pending = reader.askDiagramWalk(turn);
+  helper.reply({ requestId: oldId, result: expected });
+  helper.reply({
+    requestId: helper.commands.at(-1).data.requestId,
+    result: { ...expected, edgeIds: ['missing'] },
+  });
+  await expect(pending).resolves.toEqual({});
+  reader.dispose();
+});
+
 test('relays web passage origins without sending publisher metadata to the model', async () => {
   const { reader, processes } = fixture();
   const web = {

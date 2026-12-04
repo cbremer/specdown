@@ -15,6 +15,7 @@ import { state } from '../core/state.js';
 import { brandDiagramSource } from '../core/brand-moments.js';
 import { updateMinimap, updateMinimapViewport } from './minimap.js';
 import { downloadDiagramSvg, downloadDiagramPng } from './diagram-export.js';
+import { cloneStaticDiagram, installInlineDiagramWalk, openDiagramWalk } from './diagram-walk-view.js';
 
 /** @typedef {import('@panzoom/panzoom').PanzoomObject} PanzoomObject */
 /** @typedef {{ scale: number, x: number, y: number }} HomeState */
@@ -154,9 +155,8 @@ function createDiagramContainer(svg, diagramId, mermaidSource) {
     container.className = 'diagram-container';
     container.setAttribute('data-diagram-id', diagramId);
 
-    // Single affordance: inline diagrams are static document content, and all
-    // interactive machinery (zoom/pan, export, minimap) lives in the
-    // fullscreen overlay this button opens.
+    // Expand opens pan/zoom, export and the minimap for any diagram. Tapping a
+    // verified flowchart node opens the same view at that node.
     const expandBtn = document.createElement('button');
     expandBtn.className = 'diagram-expand';
     expandBtn.title = 'Expand diagram';
@@ -382,6 +382,9 @@ function initializeInlineDiagram(diagramId) {
         });
     }
 
+    const flowSvg = wrapper.querySelector('svg');
+    if (flowSvg) void installInlineDiagramWalk(flowSvg, (node) => openFullscreen(diagramId, node));
+
     requestAnimationFrame(() => markDiagramScaledState(container));
     installDiagramResizeListener();
 }
@@ -389,8 +392,8 @@ function initializeInlineDiagram(diagramId) {
 // ===========================
 // Fullscreen Management
 // ===========================
-/** @param {string} diagramId */
-function openFullscreen(diagramId) {
+/** @param {string} diagramId @param {string} [nodeId] */
+function openFullscreen(diagramId, nodeId) {
     const wrapper = document.getElementById(`wrapper-${diagramId}`);
     if (!wrapper) {
         console.error('Wrapper not found for diagram:', diagramId);
@@ -413,7 +416,7 @@ function openFullscreen(diagramId) {
     closeFullscreen({ restoreFocus: false });
 
     // Clone SVG for fullscreen - use original mermaid source SVG attributes
-    const svgClone = /** @type {SVGSVGElement} */ (svgElement.cloneNode(true));
+    const svgClone = cloneStaticDiagram(svgElement);
 
     // Setup fullscreen wrapper
     const fullscreenWrapper = /** @type {HTMLElement | null} */ (
@@ -448,6 +451,38 @@ function openFullscreen(diagramId) {
         svgClone.parentElement === fullscreenWrapper && svgClone.isConnected;
     let fitFrame = 0;
     let resizeFrame = 0;
+    let walkFrame = 0;
+    /** @type {Awaited<ReturnType<typeof openDiagramWalk>>} */
+    let walkthrough;
+    const walkContext = captureDocumentContext();
+    const walkCurrent = () => isActive() && isDocumentContextCurrent(walkContext);
+    // Rectangles are in screen coordinates, including the current pan, viewBox
+    // origin and every Mermaid group transform. Fit only the verified path.
+    const revealWalk = (/** @type {Element[]} */ targets) => {
+        cancelAnimationFrame(walkFrame);
+        walkFrame = requestAnimationFrame(() => {
+            if (!walkCurrent() || !targets.length) return;
+            const box = fullscreenWrapper.getBoundingClientRect();
+            const canvas = svgClone.getBoundingClientRect();
+            const geometry = fullscreenDiagramGeometry(fullscreenWrapper, svgClone);
+            if (!geometry || !canvas.width || !box.height) return;
+            const rects = targets.map(t => t.getBoundingClientRect());
+            const left = Math.min(...rects.map(r => r.left));
+            const right = Math.max(...rects.map(r => r.right));
+            const top = Math.min(...rects.map(r => r.top));
+            const bottom = Math.max(...rects.map(r => r.bottom));
+            if (right <= left || bottom <= top) return;
+            const oldScale = canvas.width / geometry.diagramWidth;
+            const cx = ((left + right) / 2 - canvas.left) / oldScale;
+            const cy = ((top + bottom) / 2 - canvas.top) / oldScale;
+            const scale = Math.min(1.6, box.width * 0.88 * oldScale / (right - left), box.height * 0.84 * oldScale / (bottom - top));
+            fullscreenState.interacted = true;
+            fullscreenPanzoom.zoom(scale);
+            const actual = fullscreenPanzoom.getScale();
+            fullscreenPanzoom.pan(box.width / (2 * actual) - cx, box.height / (2 * actual) - cy);
+            updateZoomUI(fullscreenPanzoom, fsOverlay.querySelector('.fullscreen-controls'));
+        });
+    };
     /** @type {(() => void) | undefined} */
     let disposeMinimap;
     // Panzoom's constructor defers a forced `pan(startX, startY)` (0,0) via a
@@ -494,7 +529,7 @@ function openFullscreen(diagramId) {
         cancelAnimationFrame(resizeFrame);
         resizeFrame = requestAnimationFrame(() => {
             if (!isActive()) return;
-            centerFullscreenDiagram(fullscreenPanzoom, fullscreenWrapper, svgClone);
+            if (!walkthrough?.refit()) centerFullscreenDiagram(fullscreenPanzoom, fullscreenWrapper, svgClone);
             updateZoomUI(fullscreenPanzoom, fsOverlay.querySelector('.fullscreen-controls'));
         });
     };
@@ -515,6 +550,8 @@ function openFullscreen(diagramId) {
     };
     fsOverlay.addEventListener('keydown', enterFullscreenControls);
     fsOverlay.fullscreenCleanup = () => {
+        walkthrough?.dispose();
+        cancelAnimationFrame(walkFrame);
         disposeMinimap?.();
         disposeMinimap = undefined;
         clearTimeout(fitTimer);
@@ -529,6 +566,10 @@ function openFullscreen(diagramId) {
 
     // Setup fullscreen controls with fresh event listeners
     setupFullscreenControls(fullscreenPanzoom, fullscreenWrapper, fullscreenState);
+    void openDiagramWalk(fsOverlay, svgClone, nodeId, walkCurrent, revealWalk).then((view) => {
+        if (walkCurrent()) walkthrough = view;
+        else view?.dispose();
+    });
 
     if (!isIOSNative) {
         // Setup minimap

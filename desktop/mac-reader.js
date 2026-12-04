@@ -88,6 +88,75 @@ function explanationData(input) {
   };
 }
 
+function diagramWalkData(input) {
+  const graph = input?.graph;
+  if (
+    !validId(input?.requestId) ||
+    !validId(input.sessionId) ||
+    !boundedText(input.question, 1000) ||
+    !input.question.trim() ||
+    !Array.isArray(graph?.nodes) ||
+    !graph.nodes.length ||
+    graph.nodes.length > 120 ||
+    !Array.isArray(graph.edges) ||
+    !graph.edges.length ||
+    graph.edges.length > 240
+  )
+    return null;
+  let size = 0;
+  const check = (value, allowEmpty = false) => {
+    if (!boundedText(value, 200) || (!allowEmpty && !value.length))
+      return false;
+    size += value.length;
+    return true;
+  };
+  const nodes = [],
+    edges = [],
+    nodeIds = new Set(),
+    edgeIds = new Set();
+  for (const node of graph.nodes) {
+    if (!check(node?.id) || !check(node.label) || nodeIds.has(node.id))
+      return null;
+    nodes.push({ id: node.id, label: node.label });
+    nodeIds.add(node.id);
+  }
+  for (const edge of graph.edges) {
+    if (
+      !check(edge?.id) ||
+      !check(edge.from) ||
+      !check(edge.to) ||
+      !check(edge.label, true) ||
+      !nodeIds.has(edge.from) ||
+      !nodeIds.has(edge.to) ||
+      edgeIds.has(edge.id)
+    )
+      return null;
+    edges.push({
+      id: edge.id,
+      from: edge.from,
+      to: edge.to,
+      label: edge.label,
+    });
+    edgeIds.add(edge.id);
+  }
+  const previous = input.previousEdgeIds ?? [];
+  if (
+    size > 48000 ||
+    !nodeIds.has(input.selectedNodeId) ||
+    !Array.isArray(previous) ||
+    previous.length > 24 ||
+    !previous.every((id) => edgeIds.has(id))
+  )
+    return null;
+  return {
+    graph: { nodes, edges },
+    selectedNodeId: input.selectedNodeId,
+    previousEdgeIds: [...previous],
+    sessionId: input.sessionId,
+    question: input.question,
+  };
+}
+
 function createMacReader(executable, emit, spawnHelper = spawn) {
   let child;
   let activeSpeech;
@@ -145,7 +214,26 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
     } else if (message.requestId === inquiry?.id) {
       if (boundedText(result.error, 500) && result.error)
         settle(inquiry, null, result.error);
-      else if (
+      else if (inquiry.walkEdges) {
+        const ids = result.edgeIds;
+        const valid =
+          Array.isArray(ids) &&
+          ids.length > 0 &&
+          ids.length <= 24 &&
+          ids.every((id) => inquiry.walkEdges.has(id)) &&
+          inquiry.anchors.has(result.anchorNodeId) &&
+          ['incoming', 'outgoing', 'path'].includes(result.direction);
+        settle(
+          inquiry,
+          valid
+            ? {
+                edgeIds: ids,
+                anchorNodeId: result.anchorNodeId,
+                direction: result.direction,
+              }
+            : {}
+        );
+      } else if (
         boundedText(result.text, 4000) &&
         result.text.trim() &&
         Array.isArray(result.sourceIds) &&
@@ -256,8 +344,13 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
       clientId,
       sourceIds: new Set(data.excerpts?.map((e) => e.id)),
     };
-    if (action === 'askExplain') inquiry = pending;
-    else availability = pending;
+    if (action === 'askDiagramWalk') {
+      pending.walkSession = data.sessionId;
+      pending.walkEdges = new Set(data.graph.edges.map((e) => e.id));
+      pending.anchors = new Set(data.graph.nodes.map((n) => n.id));
+    }
+    if (action === 'explainAvailable') availability = pending;
+    else inquiry = pending;
     pending.timer = setTimeout(
       () => {
         if (pending === inquiry) {
@@ -269,7 +362,7 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
           }
         } else settle(pending, unavailable());
       },
-      action === 'askExplain' ? 120000 : 10000
+      action === 'explainAvailable' ? 10000 : 120000
     );
     try {
       write(action, { ...data, requestId: id });
@@ -292,6 +385,22 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
           new Error('An explanation is already in progress.')
         );
       return request('askExplain', data, input.requestId);
+    },
+    askDiagramWalk(input) {
+      const data = diagramWalkData(input);
+      if (!data || inquiry) return Promise.resolve({});
+      return request('askDiagramWalk', data, input.requestId);
+    },
+    resetDiagramWalk(sessionId) {
+      if (!validId(sessionId) || !child) return false;
+      if (inquiry?.walkSession === sessionId) settle(inquiry, {});
+      try {
+        write('resetDiagramWalk', { requestId: randomUUID(), sessionId });
+        return true;
+      } catch {
+        closeHelper();
+        return false;
+      }
     },
     cancelExplain(clientId) {
       if (!inquiry || inquiry.clientId !== clientId) return false;
