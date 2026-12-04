@@ -1,0 +1,24 @@
+[
+  {
+    "file": "mac/09-read-aloud.png",
+    "size": [
+      2880,
+      1800
+    ],
+    "headline": "Listen as you read",
+    "subtitle": "Follow the sentence and set your pace",
+    "sha256": "a7903fafd84a1ad383b3aa40d4755651f3aaeb319d1bb3fe1634e2d34fec6ecc",
+    "captureSha256": "2abcc0d735ab536adb7d8d64f219f661de646c3f785c98fdcc10eda70b3e1271"
+  },
+  {
+    "file": "mac/10-explain.png",
+    "size": [
+      2880,
+      1800
+    ],
+    "headline": "Ask about a passage",
+    "subtitle": "Follow the answer back to its source",
+    "sha256": "25dc7c425f14768d93ef4f30a0917837ee88d207d96c3b88d9be361cc3f4305e",
+    "captureSha256": "d569ca1af7b352e8122f0b0ab81bd907f523c37cbad04f82f44d8b5079cac65e"
+  }
+]
