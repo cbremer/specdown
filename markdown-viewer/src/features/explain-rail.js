@@ -10,7 +10,12 @@ import {
 } from '../platform/explain-provider.js';
 import { copyToClipboard } from './code-copy.js';
 import {
+  createExplainWebDialog,
+  explainWebLink,
+} from './explain-web-dialog.js';
+import {
   captureExplainScopes,
+  prepareExplainEvidence,
   clearExplainMarks,
   clearExplainScopeMark,
   closeExplainSource,
@@ -65,6 +70,11 @@ function explainDeviceName() {
   return /Mac/i.test(navigator.platform) ? 'Mac' : 'device';
 }
 
+/** @param {number} count */
+function explainWebPassageCount(count) {
+  return `${count} web ${count === 1 ? 'passage' : 'passages'}`;
+}
+
 /** @param {ExplainRailScope[]} scopes @param {HTMLElement} panel @param {Range|null} originalSelection @param {Element|null} opener */
 function createExplainRail(scopes, panel, originalSelection, opener) {
   const context = captureDocumentContext();
@@ -103,7 +113,14 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
     newConversation
   );
   scopeControls.append(pickerField, newConversationButton);
-  source.append(scopeControls, preview);
+  const web = createExplainWebDialog(
+    () => available === true,
+    () => input.value.trim(),
+    updateComposer
+  );
+  const sourceDetails = explainElement('div', 'sd-scope-controls');
+  sourceDetails.append(preview, web.button);
+  source.append(scopeControls, sourceDetails);
 
   const thread = explainElement('section', 'sd-thread');
   thread.setAttribute('aria-label', 'Conversation');
@@ -124,14 +141,8 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
   send.type = 'submit';
   send.setAttribute('aria-label', 'Send');
   field.append(input, send);
-  form.append(
-    field,
-    explainElement(
-      'p',
-      'sd-composer-note',
-      `Generated on this ${explainDeviceName()} from the scope above. Check the sources.`
-    )
-  );
+  const composerNote = explainElement('p', 'sd-composer-note');
+  form.append(field, composerNote);
   const live = explainElement('span', 'source-visually-hidden');
   live.setAttribute('role', 'status');
   panel.replaceChildren(source, thread, form, live);
@@ -178,7 +189,12 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
   }
 
   function updateComposer() {
-    form.hidden = !available || stale || !scope.excerpts.length;
+    form.hidden =
+      !available || stale || (!scope.excerpts.length && !web.selected.length);
+    const nextSources = web.selected.length
+      ? `${explainWebPassageCount(web.selected.length)} selected.`
+      : 'Document only. Find web sources to add a passage.';
+    composerNote.textContent = `Answers on this ${explainDeviceName()} · ${nextSources}`;
     newConversationButton.disabled = available === null || stale;
     const prompt = conversation.childElementCount
       ? 'Ask a follow-up'
@@ -337,6 +353,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
     pending = null;
     pendingQuestion = '';
     history = [];
+    web.reset();
     input.value = '';
     conversation.replaceChildren();
     readAloudStopExplanation();
@@ -371,6 +388,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
       scopes.splice(whole < 0 ? scopes.length : whole, 0, next);
     }
     history = [];
+    web.reset();
     input.value = '';
     live.textContent = '';
     const kind =
@@ -417,9 +435,16 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
 
   /** @param {string} question */
   function newTurn(question) {
-    if (pending || !available || stale || !scope.excerpts.length) return;
+    if (
+      pending ||
+      !available ||
+      stale ||
+      (!scope.excerpts.length && !web.selected.length)
+    )
+      return;
     const turnScope = scope;
-    const priorHistory = history;
+    const historyBeforeTurn = history;
+    let priorHistory = historyBeforeTurn;
     // Retry replaces this same visible turn. Its earlier failure is not part of its own prompt.
     /** @param {string} text @param {string[]} [sourceIds] */
     function rememberTurn(text, sourceIds = []) {
@@ -437,6 +462,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
     if (question)
       turn.append(explainElement('p', 'sd-turn-question', question));
     const response = explainElement('div', 'explain-response');
+    const suppliedSources = explainElement('p', 'sd-turn-status');
     turn.append(response);
     conversation.append(turn);
 
@@ -451,20 +477,43 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
       );
       response.replaceChildren(
         explainElement('p', 'sd-turn-status', message),
+        suppliedSources,
         retry
       );
-      live.textContent = message;
+      live.textContent = message + ' ' + suppliedSources.textContent;
       rememberTurn(message);
       if (focused) retry.focus();
     }
 
     async function run() {
-      if (pending || disposed || stale || scope !== turnScope) return;
+      if (
+        pending ||
+        disposed ||
+        stale ||
+        scope !== turnScope ||
+        !turn.isConnected
+      )
+        return;
+      const evidence = prepareExplainEvidence(
+        turnScope.excerpts,
+        web.selected,
+        historyBeforeTurn
+      );
+      if (!evidence.excerpts.length) return;
+      const webCount = evidence.excerpts.filter((e) => e.kind === 'web').length;
+      const passages = explainWebPassageCount(webCount);
+      suppliedSources.textContent = webCount
+        ? `${passages} supplied for this answer.`
+        : 'Document only.';
+      priorHistory = evidence.history;
       const request = new AbortController();
       pending = request;
       pendingQuestion = question;
       updateComposer();
-      live.textContent = '';
+      const pendingMessage = webCount
+        ? `Writing with ${passages}…`
+        : 'Writing from the document…';
+      live.textContent = pendingMessage;
       const writing = explainElement('div', 'explain-pending');
       const stop = explainButton('Stop', () => {
         request.abort();
@@ -473,7 +522,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         updateComposer();
       });
       writing.append(
-        explainElement('span', 'sd-turn-status', 'Writing an answer…'),
+        explainElement('span', 'sd-turn-status', pendingMessage),
         stop
       );
       const focused = response.contains(document.activeElement);
@@ -483,14 +532,14 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         const result = await askExplain(
           {
             question: question || 'Explain this source in plain language.',
-            excerpts: turnScope.excerpts.map(({ id, text }) => ({ id, text })),
+            excerpts: evidence.excerpts,
             history: priorHistory,
           },
           request.signal
         );
         if (request.signal.aborted || disposed) return;
         const byId = new Map(
-          turnScope.excerpts.map((excerpt) => [excerpt.id, excerpt])
+          evidence.sources.map((excerpt) => [excerpt.id, excerpt])
         );
         const ids = new Set(result.sourceIds);
         const citations = [...ids].flatMap((id) => byId.get(id) || []);
@@ -513,9 +562,32 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         const cards = explainElement('div', 'sd-sources');
         cards.id = 'explain-sources-' + ++explainSourceListId;
         cards.hidden = true;
+        const documentPrefix = webCount ? 'Document · ' : '';
         citations.forEach((excerpt, index) => {
           const number = index + 1;
-          const label = `Source ${number}: ${excerpt.ariaLabel || excerpt.label}`;
+          if (excerpt.kind === 'web') {
+            const label = `Source ${number}: Web · ${excerpt.publisher} · ${excerpt.title}`;
+            const cite = explainWebLink(excerpt.url, '');
+            cite.className = 'sd-cite';
+            cite.setAttribute('aria-label', label);
+            cite.append(
+              explainElement('span', 'explain-cite-number', String(number))
+            );
+            const card = explainWebLink(excerpt.url, '');
+            card.className = 'sd-source explain-web-citation';
+            card.append(
+              explainElement(
+                'span',
+                'sd-source-label',
+                `${number} · Web · ${excerpt.publisher} · ${excerpt.title}`
+              ),
+              explainElement('span', 'explain-quote', excerpt.text)
+            );
+            answer.append(' ', cite);
+            cards.append(card);
+            return;
+          }
+          const label = `Source ${number}: ${documentPrefix}${excerpt.ariaLabel || excerpt.label}`;
           const cite = explainButton(
             String(number),
             () => revealFrom(cite, excerpt.reveal),
@@ -538,7 +610,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
             explainElement(
               'span',
               'sd-source-label',
-              `${number} · ${excerpt.label}`
+              `${number} · ${documentPrefix}${excerpt.label}`
             ),
             explainElement('span', 'explain-quote', excerpt.text)
           );
@@ -557,8 +629,16 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
           explainButton('Listen', () => readAloudListen(text)),
           copy
         );
+        const webCitations = citations.filter((e) => e.kind === 'web').length;
+        const citationKind =
+          webCitations === 0
+            ? 'Document sources'
+            : webCitations === citations.length
+              ? 'Web sources'
+              : 'Document and web sources';
+        const citationLabel = `${citationKind} · ${citations.length}`;
         if (citations.length) {
-          const toggle = explainButton(`Sources · ${citations.length}`, () => {
+          const toggle = explainButton(citationLabel, () => {
             cards.hidden = !cards.hidden;
             toggle.setAttribute('aria-expanded', String(!cards.hidden));
           });
@@ -568,13 +648,29 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         }
         const hadStopFocus = document.activeElement === stop;
         response.replaceChildren(answer, actions, cards);
+        if (!citations.length) response.append(suppliedSources);
+        else if (webCount && !webCitations)
+          response.append(
+            explainElement('p', 'sd-turn-status', 'No web passage was cited.')
+          );
+        if (evidence.documentLimited)
+          response.append(
+            explainElement(
+              'p',
+              'sd-turn-status',
+              'This answer used part of the document scope to make room for web passages.'
+            )
+          );
         if (!citations.length && !result.needsClarification)
           offerWiderScope(response);
         rememberTurn(
           text,
           citations.map((excerpt) => excerpt.id)
         );
-        live.textContent = text;
+        live.textContent =
+          text +
+          ' ' +
+          (citations.length ? citationLabel : suppliedSources.textContent);
         if (hadStopFocus) input.focus({ preventScroll: true });
         if (nearEnd) thread.scrollTop = thread.scrollHeight;
       } catch (error) {
@@ -648,6 +744,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
       });
     },
     tabChanged() {
+      if (activeSideRailTab() !== 'explain') web.close();
       if (activeSideRailTab() === 'explain') {
         markScope();
         back.hidden = true;
@@ -670,6 +767,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
         return false;
       if (stale) return true;
       stale = true;
+      web.reset();
       pending?.abort();
       pending = null;
       history = [];
@@ -730,6 +828,7 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
       );
       readAloudStopWalkthrough();
       disposed = true;
+      web.reset();
       pending?.abort();
       back.remove();
       panel.replaceChildren();

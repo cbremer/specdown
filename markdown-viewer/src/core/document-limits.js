@@ -54,12 +54,19 @@ export function assertDocumentComplexity(/** @type {string} */ text) {
 
 /** Stream remote bodies so a missing or misleading Content-Length cannot bypass the cap. */
 export async function readDocumentResponse(/** @type {Response} */ response) {
+  return readLimitedTextResponse(
+    response,
+    DOCUMENT_MAX_BYTES,
+    'This document is too large. SpecDown supports files up to 8 MiB.'
+  );
+}
+
+/** @param {Response} response @param {number} limit @param {string} sizeError */
+export async function readLimitedTextResponse(response, limit, sizeError) {
   const declared = Number(response.headers?.get('content-length'));
-  if (declared > DOCUMENT_MAX_BYTES) {
+  if (declared > limit) {
     await response.body?.cancel();
-    throw new Error(
-      'This document is too large. SpecDown supports files up to 8 MiB.'
-    );
+    throw new Error(sizeError);
   }
   if (!response.body) return '';
   if (typeof response.body.getReader !== 'function') {
@@ -76,11 +83,9 @@ export async function readDocumentResponse(/** @type {Response} */ response) {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > DOCUMENT_MAX_BYTES) {
+      if (bytes > limit) {
         await reader.cancel();
-        throw new Error(
-          'This document is too large. SpecDown supports files up to 8 MiB.'
-        );
+        throw new Error(sizeError);
       }
       text += decoder.decode(value, { stream: true });
     }

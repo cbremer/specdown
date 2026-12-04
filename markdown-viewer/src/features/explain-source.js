@@ -5,13 +5,133 @@ import {
 import { DOCUMENT_MAX_DIAGRAM_CHARS } from '../core/document-limits.js';
 import { canRestoreNonEditableFocus, trapFocus } from '../core/focus-trap.js';
 import { createSdModal } from '../core/modal.js';
+import { explainWebPageHost } from './explain-web-search.js';
 
 /** @typedef {ReturnType<typeof captureDocumentContext>} ExplainContext */
-/** @typedef {{id:string,text:string,label:string,ariaLabel:string,reveal:()=>void}} ExplainExcerpt */
+/** @typedef {{id:string,kind?:'document',format?:'mermaid-flowchart',diagramId?:string,text:string,label:string,ariaLabel:string,reveal:()=>void}} ExplainExcerpt */
 /** @typedef {{text:string,label:string,branchLabel:string,sourceId:string,reveal:()=>void}} ExplainStep */
 /** @typedef {{key:string,kind:string,label:string,mark:()=>void,containingSection?:ExplainScope,sectionKey?:string,preview:string,excerpts:ExplainExcerpt[], coverage?:string,fallback?:string,walkthrough?:ExplainStep[]}} ExplainScope */
 /** @typedef {{node:Text,start:number,end:number}} ExplainRun */
 /** @typedef {{element:Element, runs:ExplainRun[], source?:string, heading:Element|null, paragraph?:number, firstLine?:number, blockNumber?:number,headingName?:string}} ExplainBlock */
+
+/** @typedef {{id:string,kind:'web',title:string,publisher:string,domain:string,url:string,text:string,label:string,ariaLabel:string}} ExplainWebSource */
+/** @typedef {ExplainExcerpt | ExplainWebSource} ExplainEvidenceSource */
+/** @typedef {import('../platform/explain-provider.js').NativeExplainRequest} ExplainEvidenceRequest */
+/** @typedef {ExplainEvidenceRequest['history']} ExplainHistory */
+
+// These are the shared iOS and Mac reader request limits, measured in UTF-16 code units.
+const maxExplainWebSources = 3;
+const maxExplainPassages = 24;
+const maxExplainPassageChars = 1000;
+const maxExplainEvidenceChars = 6000;
+let nextExplainWebSourceId = 0;
+
+/** Keep snippets as text. Cut at the UTF-16 wire limit without splitting a surrogate pair.
+ * @param {string} text @param {number} limit */
+function explainBoundedText(text, limit) {
+  return text.slice(0, limit).replace(/[\uD800-\uDBFF]$/u, '');
+}
+
+/** Give each retrieved passage a fresh local identity. Identical publisher IDs or a revised
+ * page must never make an old badge reveal different text. Call once per retrieval.
+ * @param {{title:string,publisher?:string,url:string,text:string}[]} results @returns {ExplainWebSource[]} */
+export function createExplainWebSources(results) {
+  /** @type {ExplainWebSource[]} */
+  const sources = [];
+  for (const item of results) {
+    if (!item || typeof item.url !== 'string') continue;
+    const domain = explainWebPageHost(item.url);
+    if (!domain || typeof item.text !== 'string') continue;
+    const text = explainBoundedText(item.text.trim(), maxExplainPassageChars);
+    if (!text) continue;
+    const url = new URL(item.url).href;
+    if (sources.some((source) => source.url === url && source.text === text))
+      continue;
+    const title = explainBoundedText(item.title?.trim() || domain, 200);
+    const publisher = explainBoundedText(item.publisher?.trim() || domain, 120);
+    const label = title + ' · ' + domain;
+    sources.push({
+      id: 'web-' + ++nextExplainWebSourceId,
+      kind: 'web',
+      title,
+      publisher,
+      domain,
+      url,
+      text,
+      label,
+      ariaLabel: label,
+    });
+    if (sources.length === maxExplainWebSources) break;
+  }
+  return sources;
+}
+
+/** Pack only currently selected passages. Preserve recent answers' complete ordered
+ * badge lists or drop their history prefix. Removing one ID inside a turn would change
+ * the meaning of every later badge number in that answer.
+ * @param {ExplainExcerpt[]} documentExcerpts @param {ExplainWebSource[]} webSources
+ * @param {ExplainHistory} history
+ * @returns {{sources:ExplainEvidenceSource[],excerpts:ExplainEvidenceRequest['excerpts'],history:ExplainHistory,documentLimited:boolean}} */
+export function prepareExplainEvidence(documentExcerpts, webSources, history) {
+  const documents = new Map(documentExcerpts.map((entry) => [entry.id, entry]));
+  /** @type {Map<string, ExplainWebSource>} */
+  const web = new Map();
+  for (const entry of webSources) {
+    if (web.size === maxExplainWebSources) break;
+    if (entry.kind === 'web' && !documents.has(entry.id))
+      web.set(entry.id, entry);
+  }
+  const recent = history.slice(-6);
+  /** @type {Set<string>} */
+  const retained = new Set();
+  let remaining = maxExplainEvidenceChars;
+  for (const entry of web.values()) remaining -= entry.text.length;
+  let slots = maxExplainPassages - web.size;
+  let start = 0;
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const ids = recent[i].sourceIds || [];
+    const needed = ids.filter((id) => !web.has(id) && !retained.has(id));
+    if (needed.some((id) => !documents.has(id))) {
+      start = i + 1;
+      break;
+    }
+    const size = needed.reduce(
+      (sum, id) => sum + (documents.get(id)?.text.length || 0),
+      0
+    );
+    if (needed.length > slots || size > remaining) {
+      start = i + 1;
+      break;
+    }
+    for (const id of needed) retained.add(id);
+    remaining -= size;
+    slots -= needed.length;
+  }
+  for (const entry of documents.values()) {
+    if (retained.has(entry.id) || !slots || entry.text.length > remaining)
+      continue;
+    retained.add(entry.id);
+    remaining -= entry.text.length;
+    slots--;
+  }
+  const selectedDocs = [...documents.values()].filter((entry) =>
+    retained.has(entry.id)
+  );
+  const sources = [...selectedDocs, ...web.values()];
+  return {
+    sources,
+    excerpts: sources.map((entry) => {
+      const { id, text } = entry;
+      if (entry.kind === 'web')
+        return { id, text, kind: entry.kind, publisherLabel: entry.publisher };
+      return entry.format
+        ? { id, text, format: entry.format, diagramId: entry.diagramId }
+        : { id, text };
+    }),
+    history: recent.slice(start),
+    documentLimited: selectedDocs.length < documents.size,
+  };
+}
 
 const explainHeadings = 'h1,h2,h3,h4,h5,h6';
 const explainBlockSelector =
@@ -496,13 +616,16 @@ function explainLocation(block, kind, part) {
 function makeExplainScope(kind, label, blocks, context) {
   /** @type {Omit<ExplainScope,'key'|'mark'>} */
   const scope = { kind, label, preview: '', excerpts: [] };
-  let remaining = 6000;
+  let remaining = maxExplainEvidenceChars;
   /** @type {Set<Element|null>} */
   const covered = new Set();
   for (const block of blocks) {
     const text = explainBlockText(block);
     const diagram =
       block.source !== undefined || isExplainMermaidCode(block.element);
+    const isFlowchart =
+      diagram &&
+      /^\s*(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\s*;?(?:\n|$)/i.test(text);
     const steps =
       diagram && kind !== 'selection'
         ? explainSequenceSteps(block, context)
@@ -521,7 +644,7 @@ function makeExplainScope(kind, label, blocks, context) {
       let offset = 0;
       let line = block.firstLine || 1;
       while (offset < text.length) {
-        let end = Math.min(text.length, offset + 1000);
+        let end = Math.min(text.length, offset + maxExplainPassageChars);
         // Keep code citations tied to their original lines, including fenced
         // blocks with syntax highlighting split across several DOM text nodes.
         if (diagram || block.element.matches('pre')) {
@@ -541,7 +664,7 @@ function makeExplainScope(kind, label, blocks, context) {
             : block.element.matches(explainHeadings)
               ? explainLocation(block, '', 'heading')
               : explainLocation(block, '', '¶' + (block.paragraph || 1));
-          yield explainExcerpt(
+          const excerpt = explainExcerpt(
             block,
             offset,
             end,
@@ -550,6 +673,11 @@ function makeExplainScope(kind, label, blocks, context) {
             location,
             location.replace(/, ¶(\d+)$/, ', paragraph $1')
           );
+          if (isFlowchart) {
+            excerpt.format = 'mermaid-flowchart';
+            excerpt.diagramId = 'diagram-' + explainNodeId(block.element);
+          }
+          yield excerpt;
         }
         if (part.endsWith('\n')) line++;
         offset = end;
@@ -557,9 +685,9 @@ function makeExplainScope(kind, label, blocks, context) {
     };
     for (const excerpt of excerpts()) {
       if (
-        scope.excerpts.length >= 24 ||
+        scope.excerpts.length >= maxExplainPassages ||
         remaining < excerpt.text.length ||
-        excerpt.text.length > 1000
+        excerpt.text.length > maxExplainPassageChars
       ) {
         const names = Array.from(covered, explainHeadingName);
         scope.coverage =

@@ -65,7 +65,7 @@ describe('Explain rail', () => {
     expect(rail().querySelector('twice')).toBeNull();
     const pill = rail().querySelector('.sd-cite');
     expect(pill.getAttribute('aria-label')).toMatch(/^Source 1: /);
-    const sources = button('Sources · 1');
+    const sources = button('Document sources · 1');
     sources.click();
     const card = rail().querySelector('.sd-source');
     expect(card.textContent).toContain('retries twice');
@@ -359,7 +359,7 @@ describe('Explain rail', () => {
     await settle();
     const sameSource = picker.value;
     const { excerpts } = askExplain.mock.lastCall[0];
-    button('Sources · 1').click();
+    button('Document sources · 1').click();
     rail().querySelector('.sd-cite').click();
     let finish;
     askExplain.mockImplementationOnce(
@@ -417,7 +417,7 @@ describe('Explain rail', () => {
     expect(field.value).toBe('A draft');
     expect(askExplain).toHaveBeenCalledTimes(1);
     expect(rail().querySelector('.sd-composer-note').textContent).toMatch(
-      /Generated on this .+ from the scope above. Check the sources./
+      /Answers on this .+ · Document only\. Find web sources to add a passage\./
     );
   });
 

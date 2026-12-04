@@ -71,6 +71,31 @@ test('coalesces model discovery and relays only evidence from the current reques
   reader.dispose();
 });
 
+test('relays web passage origins without sending publisher metadata to the model', async () => {
+  const { reader, processes } = fixture();
+  const web = {
+    id: 'W:1',
+    text: 'The public policy allows four retries.',
+    kind: 'web',
+  };
+  const answer = reader.askExplain({
+    ...query,
+    excerpts: [
+      query.excerpts[0],
+      { ...web, url: 'https://example.com/policy' },
+    ],
+  });
+  const [process] = processes;
+  const request = process.commands[0];
+  expect(request.data.excerpts).toEqual([query.excerpts[0], web]);
+  process.reply({
+    requestId: request.data.requestId,
+    result: { text: 'Four retries.', sourceIds: [web.id] },
+  });
+  await expect(answer).resolves.toMatchObject({ sourceIds: [web.id] });
+  reader.dispose();
+});
+
 test('relays the same numbered prior sources to the Swift helper and a safe clarification back', async () => {
   const { reader, processes } = fixture();
   const history = [
@@ -121,6 +146,7 @@ test('validates data before the helper launches', async () => {
   for (const input of [
     { ...query, excerpts: [query.excerpts[0], query.excerpts[0]] },
     { ...query, question: 'a'.repeat(1001) },
+    { ...query, excerpts: [{ id: 'W:1', text: 'Hello', kind: 'system' }] },
     { ...query, history: [{ role: 'system', text: 'x' }] },
     { ...query, history: [{ role: 'user', text: 'x', sourceIds: ['A:1'] }] },
     {

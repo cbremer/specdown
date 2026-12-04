@@ -16,6 +16,7 @@ const pendingIOSExplain = new Map();
 const explainPublicErrors = new Set([
   'The explanation could not be verified against the selected sources. Try again.',
   'This answer couldn’t be matched to the document.',
+  'This answer couldn’t be matched to the selected sources.',
   'The local answer could not be verified.',
   'The selected source or conversation exceeds the limits for a local explanation. Try a shorter selection.',
   'The source and conversation exceed the model’s context window. Select a shorter passage.',
@@ -139,7 +140,40 @@ export async function explainAvailable() {
 export async function askExplain(input, signal) {
   signal.throwIfAborted();
   const requestId = nextExplainRequestId();
-  const request = { ...input, requestId };
+  // Only selected evidence, its origin, and the conversation enter the local model.
+  // The native reader matches publisher labels locally. Link targets stay in the renderer.
+  /** @type {NativeExplainRequest['excerpts']} */
+  const excerpts = input.excerpts.map(
+    ({ id, text, kind, format, diagramId, publisherLabel }) => {
+      if (kind !== undefined && kind !== 'web' && kind !== 'document')
+        throw new Error(
+          'This answer couldn’t be matched to the selected sources.'
+        );
+      if (kind === 'web')
+        return {
+          id,
+          text,
+          kind,
+          ...(publisherLabel ? { publisherLabel } : {}),
+        };
+      return format === 'mermaid-flowchart'
+        ? { id, text, format, diagramId }
+        : { id, text };
+    }
+  );
+  const ids = new Set(excerpts.map(({ id }) => id));
+  if (ids.size !== excerpts.length)
+    throw new Error('This answer couldn’t be matched to the selected sources.');
+  const request = {
+    requestId,
+    question: input.question,
+    excerpts,
+    history: input.history.map(({ role, text, sourceIds }) => ({
+      role,
+      text,
+      ...(sourceIds ? { sourceIds: [...sourceIds] } : {}),
+    })),
+  };
   const cancel = () => bridgeCancelExplain(requestId);
   if (!window.iosNative)
     signal.addEventListener('abort', cancel, { once: true });
@@ -156,9 +190,12 @@ export async function askExplain(input, signal) {
     ) {
       throw new Error(reply?.error || 'The on-device model could not answer.');
     }
-    const ids = new Set(input.excerpts.map((excerpt) => excerpt.id));
     if (reply.sourceIds.some((id) => !ids.has(id)))
-      throw new Error('This answer couldn’t be matched to the document.');
+      throw new Error(
+        excerpts.some(({ kind }) => kind === 'web')
+          ? 'This answer couldn’t be matched to the selected sources.'
+          : 'This answer couldn’t be matched to the document.'
+      );
     if (!reply.sourceIds.length && reply.needsClarification === true)
       return {
         text: 'Which part of the previous answer or which source do you mean?',
