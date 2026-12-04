@@ -256,6 +256,17 @@ def check_ios_follow_up(browser, url):
             else:
                 page.get_by_role("textbox", name=re.compile("Ask a follow-up")).click()
 
+        # Start over while the keyboard leaves only 126px for the rail.
+        source = page.locator("#explain-scope").input_value()
+        page.get_by_role("button", name="New conversation", exact=True).click()
+        fresh = page.get_by_role("textbox", name="Ask a question", exact=True)
+        expect(fresh).to_be_focused()
+        expect(page.locator(".explain-turn")).to_have_count(0)
+        expect(page.locator("#explain-scope")).to_have_value(source)
+        fresh.fill("Which failures are retried?")
+        page.get_by_role("button", name="Send", exact=True).click()
+        expect(page.locator(".explain-answer")).to_contain_text("Reply to: Which failures are retried?")
+
         # Large iPhones can also report a regular horizontal size class.
         page.set_viewport_size({"width": 932, "height": 430})
         page.evaluate("window.setIOSLayoutMode('pad')")

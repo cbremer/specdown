@@ -88,6 +88,20 @@ test('reads from the current visible section and announces a skippable block', a
   expect(strip()).toBeNull();
 });
 
+test('starting a new conversation stops answer audio and preserves document playback', () => {
+  pane().textContent = 'Reader sentence.';
+  const synth = browserVoice();
+  readAloudStart();
+  const count = synth.cancel.mock.calls.length;
+  readAloudStopExplanation();
+  expect(synth.cancel).toHaveBeenCalledTimes(count);
+  readAloudListen('An answer.');
+  readAloudStopExplanation();
+  expect(strip().textContent).toContain('Resume document');
+  readAloudResume();
+  expect(synth.speak.mock.lastCall[0].text).toBe('Reader sentence.');
+});
+
 test('answer playback returns to the saved document occurrence and ignores stale events', async () => {
   pane().innerHTML = '<p>Repeat.</p><p>Repeat.</p>';
   const synth = browserVoice();

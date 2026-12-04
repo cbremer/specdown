@@ -41,6 +41,22 @@ it('discards ungrounded answer text for a zero-evidence response', async () => {
   expect(reply.sourceIds).toEqual([]);
 });
 
+it('asks for clarification without displaying an unsupported statement', async () => {
+  window.specdown = {
+    askExplain: async () => ({
+      text: 'An invented claim',
+      sourceIds: [],
+      needsClarification: true,
+    }),
+  };
+  const reply = await askExplain(input, new AbortController().signal);
+  expect(reply).toEqual({
+    text: 'Which part of the previous answer or which source do you mean?',
+    sourceIds: [],
+    needsClarification: true,
+  });
+});
+
 it('cancels a pending iOS request and ignores its late answer', async () => {
   window.iosNative = true;
   const postMessage = jest.fn();
