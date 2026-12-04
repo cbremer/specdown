@@ -41,6 +41,33 @@ it('discards ungrounded answer text for a zero-evidence response', async () => {
   expect(reply.sourceIds).toEqual([]);
 });
 
+it('identifies an absent subject without displaying unverified model prose', async () => {
+  window.specdown = {
+    askExplain: async () => ({
+      text: 'An old answer.',
+      sourceIds: [],
+      missingSubject: 'Zephyr',
+    }),
+  };
+  const question = { ...input, question: 'What is Zephyr?' };
+  await expect(
+    askExplain(question, new AbortController().signal)
+  ).resolves.toEqual({
+    text: 'The selected passages do not mention “Zephyr”.',
+    sourceIds: [],
+    missingSubject: 'Zephyr',
+  });
+  await expect(
+    askExplain(
+      { ...input, question: 'What is Harbor?' },
+      new AbortController().signal
+    )
+  ).resolves.toEqual({
+    text: 'The selected source does not answer this question.',
+    sourceIds: [],
+  });
+});
+
 it('asks for clarification without displaying an unsupported statement', async () => {
   window.specdown = {
     askExplain: async () => ({

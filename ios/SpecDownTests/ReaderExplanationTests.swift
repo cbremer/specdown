@@ -85,6 +85,74 @@ final class ReaderExplanationTests: XCTestCase {
         XCTAssertFalse((clarification["text"] as? String ?? "").contains("unsupported assertion"))
     }
 
+    func testExplicitNewSubjectRequiresEvidenceInTheCurrentPassages() throws {
+        let guide = ["id": "guide", "text": "This field guide describes meadow grasses."]
+        let rack = ["id": "rack", "text": "Marsh is a storage rack."]
+        let old: [[String: Any]] = [["role": "user", "text": "What is the doc"],
+            ["role": "assistant", "text": "This field guide describes meadow grasses.", "sourceIds": ["guide"]]]
+        func request(_ question: String, _ sources: [[String: String]]) throws -> ReaderExplanationInput {
+            let history = sources.contains { $0["id"] == "guide" } ? old : []
+            return try XCTUnwrap(ReaderExplanationInput(["question": question, "history": history, "excerpts": sources]))
+        }
+        let missing = try request("What is Mars", [guide, rack])
+        XCTAssertEqual(missing.missingSubjectAnswer()?["missingSubject"] as? String, "Mars")
+        XCTAssertEqual(missing.missingSubjectAnswer()?["sourceIds"] as? [String], [])
+        XCTAssertNil(missing.answer(text: "This is a field guide.", evidence: [("P1", "field guide")])["text"])
+        let present = try request("What is Marsh?", [guide, rack])
+        XCTAssertNil(present.missingSubjectAnswer())
+        let packet = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(present.questionPrompt().utf8)) as? [String: Any])
+        XCTAssertTrue((packet["history"] as? [[String: Any]])?.isEmpty == true)
+        XCTAssertEqual((packet["excerpts"] as? [[String: String]])?.map { $0["id"] }, ["P2"])
+        XCTAssertNil(present.answer(text: "A field guide.", evidence: [("P1", "field guide")])["text"])
+        XCTAssertEqual(present.answer(text: "A storage rack.", evidence: [("P2", "a storage rack")])["sourceIds"] as? [String], ["rack"])
+        for meta in ["What is the doc", "What is this document about?", "What is the main idea?"] {
+            XCTAssertNil(try request(meta, [guide, rack]).missingSubjectAnswer(), meta)
+        }
+        for meta in ["What is the doc", "What is this document about?"] {
+            let opening = try request(meta, [["id": "title", "text": "Field guide"], guide, rack]).sourceIntroductionAnswer()
+            XCTAssertEqual(opening?["sourceIds"] as? [String], ["guide"])
+            XCTAssertEqual(opening?["text"] as? String, "Opening passage: “This field guide describes meadow grasses.”")
+        }
+        XCTAssertEqual(present.sourceIntroductionAnswer()?["text"] as? String, "Marsh is a storage rack.")
+        XCTAssertNil(try request("What is Marsh?", [rack, ["id": "other", "text": "Marsh is a trailer."]]).sourceIntroductionAnswer())
+        for q in ["What is the main risk?", "Who is responsible?"] {
+            let implicit = try request(q, [["id": "oven", "text": "The oven can overheat. Mara owns the rollout."]])
+            XCTAssertNil(implicit.missingSubjectAnswer())
+            XCTAssertEqual(implicit.answer(text: "From the passage.", evidence: [("P1", "can overheat")])["sourceIds"] as? [String], ["oven"])
+        }
+        let web = ["id": "article", "kind": "web", "text": "Mars is a planet."]
+        XCTAssertEqual(try request("What is Mars?", [guide, rack, web]).answer(text: "A planet.", evidence: [("P3", "Mars is a planet")])["sourceIds"] as? [String], ["article"])
+        let context = try request("What is Mars?", [["id": "heading", "text": "Mars"], ["id": "description", "text": "It is a planet."]])
+        XCTAssertEqual(context.answer(text: "A planet.", evidence: [("P2", "It is a planet.")])["sourceIds"] as? [String], ["description"])
+    }
+
+    func testPronounAfterANamedSwitchUsesThatSubjectsPassageAndConversation() throws {
+        let unlabeled = ["id": "intro", "text": "Meadow has a center and two delivery routes."]
+        let named = ["id": "cart", "text": "Larch is a cart. It takes supplies to the greenhouse."]
+        let history: [[String: Any]] = [
+            ["role": "assistant", "text": "A previous broad overview.", "sourceIds": ["intro", "cart"]],
+            ["role": "user", "text": "What is Larch?"],
+            ["role": "assistant", "text": "Larch is a cart.", "sourceIds": ["cart"]]
+        ]
+        let q = try XCTUnwrap(ReaderExplanationInput(["excerpts": [unlabeled, named], "history": history,
+                                                      "question": "Where does it take supplies?"]))
+        let packet = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(q.questionPrompt().utf8)) as? [String: Any])
+        XCTAssertEqual((packet["history"] as? [[String: Any]])?.count, 2)
+        XCTAssertEqual(packet["subjectFromConversation"] as? String, "Larch")
+        XCTAssertEqual((packet["excerpts"] as? [[String: String]])?.map { $0["id"] }, ["P2"])
+    }
+
+    func testSinglePassageEmptySlotsCannotInvalidateAnExactQuoteOrProvideEvidenceThemselves() throws {
+        let input = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first], "question": "Where does it retry?"]))
+        let passage = try XCTUnwrap(input.passages.first)
+        let real = "retries twice after a timeout."
+        XCTAssertEqual(input.answer(text: "After a timeout.", quotes: ["", real], from: passage)["sourceIds"] as? [String], ["s1"])
+        XCTAssertNotNil(input.answer(text: "After a timeout.", quotes: [real, "invented"], from: passage)["error"])
+        let unsupported = input.answer(text: "An invented claim.", quotes: [" ", "\n"], from: passage)
+        XCTAssertEqual(unsupported["sourceIds"] as? [String], [])
+        XCTAssertNotEqual(unsupported["text"] as? String, "An invented claim.")
+    }
+
     func testNamedDiagramTopicAndDatabaseFollowUpCiteTheActualNode() throws {
         let redis = ["id": "cache", "format": "mermaid-flowchart", "diagramId": "chart", "text": "    C -->|yes| R[(Redis)]\n"]
         let db = ["id": "db", "format": "mermaid-flowchart", "diagramId": "chart", "text": "    C -->|no| DB[(PostgreSQL)]\n"]

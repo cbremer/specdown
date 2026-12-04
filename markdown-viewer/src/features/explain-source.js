@@ -5,7 +5,6 @@ import {
 import { DOCUMENT_MAX_DIAGRAM_CHARS } from '../core/document-limits.js';
 import { canRestoreNonEditableFocus, trapFocus } from '../core/focus-trap.js';
 import { createSdModal } from '../core/modal.js';
-import { explainWebPageHost } from './explain-web-search.js';
 
 /** @typedef {ReturnType<typeof captureDocumentContext>} ExplainContext */
 /** @typedef {{id:string,kind?:'document',format?:'mermaid-flowchart',diagramId?:string,text:string,label:string,ariaLabel:string,reveal:()=>void}} ExplainExcerpt */
@@ -14,83 +13,30 @@ import { explainWebPageHost } from './explain-web-search.js';
 /** @typedef {{node:Text,start:number,end:number}} ExplainRun */
 /** @typedef {{element:Element, runs:ExplainRun[], source?:string, heading:Element|null, paragraph?:number, firstLine?:number, blockNumber?:number,headingName?:string}} ExplainBlock */
 
-/** @typedef {{id:string,kind:'web',title:string,publisher:string,domain:string,url:string,text:string,label:string,ariaLabel:string}} ExplainWebSource */
-/** @typedef {ExplainExcerpt | ExplainWebSource} ExplainEvidenceSource */
 /** @typedef {import('../platform/explain-provider.js').NativeExplainRequest} ExplainEvidenceRequest */
 /** @typedef {ExplainEvidenceRequest['history']} ExplainHistory */
 
 // These are the shared iOS and Mac reader request limits, measured in UTF-16 code units.
-const maxExplainWebSources = 3;
 const maxExplainPassages = 24;
 const maxExplainPassageChars = 1000;
 const maxExplainEvidenceChars = 6000;
-let nextExplainWebSourceId = 0;
-
-/** Keep snippets as text. Cut at the UTF-16 wire limit without splitting a surrogate pair.
- * @param {string} text @param {number} limit */
-function explainBoundedText(text, limit) {
-  return text.slice(0, limit).replace(/[\uD800-\uDBFF]$/u, '');
-}
-
-/** Give each retrieved passage a fresh local identity. Identical publisher IDs or a revised
- * page must never make an old badge reveal different text. Call once per retrieval.
- * @param {{title:string,publisher?:string,url:string,text:string}[]} results @returns {ExplainWebSource[]} */
-export function createExplainWebSources(results) {
-  /** @type {ExplainWebSource[]} */
-  const sources = [];
-  for (const item of results) {
-    if (!item || typeof item.url !== 'string') continue;
-    const domain = explainWebPageHost(item.url);
-    if (!domain || typeof item.text !== 'string') continue;
-    const text = explainBoundedText(item.text.trim(), maxExplainPassageChars);
-    if (!text) continue;
-    const url = new URL(item.url).href;
-    if (sources.some((source) => source.url === url && source.text === text))
-      continue;
-    const title = explainBoundedText(item.title?.trim() || domain, 200);
-    const publisher = explainBoundedText(item.publisher?.trim() || domain, 120);
-    const label = title + ' · ' + domain;
-    sources.push({
-      id: 'web-' + ++nextExplainWebSourceId,
-      kind: 'web',
-      title,
-      publisher,
-      domain,
-      url,
-      text,
-      label,
-      ariaLabel: label,
-    });
-    if (sources.length === maxExplainWebSources) break;
-  }
-  return sources;
-}
-
-/** Pack only currently selected passages. Preserve recent answers' complete ordered
+/** Pack document passages within the native request limits. Preserve recent answers' complete ordered
  * badge lists or drop their history prefix. Removing one ID inside a turn would change
  * the meaning of every later badge number in that answer.
- * @param {ExplainExcerpt[]} documentExcerpts @param {ExplainWebSource[]} webSources
+ * @param {ExplainExcerpt[]} documentExcerpts
  * @param {ExplainHistory} history
- * @returns {{sources:ExplainEvidenceSource[],excerpts:ExplainEvidenceRequest['excerpts'],history:ExplainHistory,documentLimited:boolean}} */
-export function prepareExplainEvidence(documentExcerpts, webSources, history) {
+ * @returns {{sources:ExplainExcerpt[],excerpts:ExplainEvidenceRequest['excerpts'],history:ExplainHistory}} */
+export function prepareExplainEvidence(documentExcerpts, history) {
   const documents = new Map(documentExcerpts.map((entry) => [entry.id, entry]));
-  /** @type {Map<string, ExplainWebSource>} */
-  const web = new Map();
-  for (const entry of webSources) {
-    if (web.size === maxExplainWebSources) break;
-    if (entry.kind === 'web' && !documents.has(entry.id))
-      web.set(entry.id, entry);
-  }
   const recent = history.slice(-6);
   /** @type {Set<string>} */
   const retained = new Set();
   let remaining = maxExplainEvidenceChars;
-  for (const entry of web.values()) remaining -= entry.text.length;
-  let slots = maxExplainPassages - web.size;
+  let slots = maxExplainPassages;
   let start = 0;
   for (let i = recent.length - 1; i >= 0; i--) {
     const ids = recent[i].sourceIds || [];
-    const needed = ids.filter((id) => !web.has(id) && !retained.has(id));
+    const needed = ids.filter((id) => !retained.has(id));
     if (needed.some((id) => !documents.has(id))) {
       start = i + 1;
       break;
@@ -114,22 +60,18 @@ export function prepareExplainEvidence(documentExcerpts, webSources, history) {
     remaining -= entry.text.length;
     slots--;
   }
-  const selectedDocs = [...documents.values()].filter((entry) =>
+  const sources = [...documents.values()].filter((entry) =>
     retained.has(entry.id)
   );
-  const sources = [...selectedDocs, ...web.values()];
   return {
     sources,
     excerpts: sources.map((entry) => {
       const { id, text } = entry;
-      if (entry.kind === 'web')
-        return { id, text, kind: entry.kind, publisherLabel: entry.publisher };
       return entry.format
         ? { id, text, format: entry.format, diagramId: entry.diagramId }
         : { id, text };
     }),
     history: recent.slice(start),
-    documentLimited: selectedDocs.length < documents.size,
   };
 }
 
