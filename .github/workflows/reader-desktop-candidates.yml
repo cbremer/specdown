@@ -1,0 +1,90 @@
+name: Reader desktop candidates
+on:
+  pull_request:
+    branches: [codex/read-aloud-and-explain]
+    paths:
+      - '.github/workflows/reader-desktop-candidates.yml'
+      - '.github/scripts/check-reader-desktop-candidate.cjs'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.head_ref == 'codex/windows-linux-reader-candidates' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        channel: [beta, prod]
+    env:
+      APP_REVISION: 55ced8774ca16020460dad61b9f7fb6cf1f73393
+      RELEASE_VERSION: 0.0.236
+      CHANNEL: ${{ matrix.channel }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.APP_REVISION }}
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '>=22.22.0 <23'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Build the stamped viewer and channel package
+        shell: bash
+        working-directory: app
+        run: |
+          test "$(git rev-parse HEAD)" = "$APP_REVISION"
+          npm ci
+          npm version "$RELEASE_VERSION" --no-git-tag-version --ignore-scripts
+          node scripts/sync-version.js
+          npm run build
+          options=(--x64 --publish never --config.directories.output=out)
+          if [[ "$CHANNEL" == beta ]]; then
+            options+=(--config electron-builder.beta.js)
+            options+=('--config.nsis.artifactName=SpecDown-Desktop-Beta-Setup-${version}.${ext}' '--config.linux.artifactName=SpecDown-Desktop-Beta-${version}.${ext}')
+          fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            npx --no-install electron-builder --win nsis "${options[@]}"
+          else
+            npx --no-install electron-builder --linux AppImage "${options[@]}"
+          fi
+      - name: Install the NSIS candidate and test About
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: app
+        run: |
+          $setup = Get-Item out/*.exe
+          $dest = Join-Path $env:RUNNER_TEMP "specdown-$env:CHANNEL"
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$dest" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "NSIS returned $($install.ExitCode)" }
+          $product = @(Get-ChildItem "$dest/*.exe" | Where-Object Name -NotLike 'Uninstall*')
+          if ($product.Count -ne 1) { throw "Expected one installed application executable" }
+          node ../.github/scripts/check-reader-desktop-candidate.cjs $product[0].FullName "$dest/resources" $setup.FullName
+      - name: Extract the AppImage and test About
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: app
+        run: |
+          image=$(realpath out/*.AppImage)
+          (cd "$RUNNER_TEMP" && "$image" --appimage-extract >/dev/null)
+          root="$RUNNER_TEMP/squashfs-root"
+          xvfb-run -a node ../.github/scripts/check-reader-desktop-candidate.cjs "$root/AppRun" "$root/resources" "$image"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: SpecDown-${{ runner.os }}-${{ matrix.channel }}-${{ env.RELEASE_VERSION }}-x64
+          path: |
+            app/out/*.AppImage
+            app/out/*.exe
+            app/candidate.json
+          if-no-files-found: error
+          retention-days: 30
