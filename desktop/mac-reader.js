@@ -243,6 +243,11 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
         settle(inquiry, {
           text: result.text,
           sourceIds: result.sourceIds,
+          ...(!result.sourceIds.length &&
+          typeof result.missingSubject === 'string' &&
+          boundedText(result.missingSubject, 80)
+            ? { missingSubject: result.missingSubject }
+            : {}),
           ...(!result.sourceIds.length && result.needsClarification === true
             ? { needsClarification: true }
             : {}),

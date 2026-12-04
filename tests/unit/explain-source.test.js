@@ -86,7 +86,7 @@ test.each([
 test('only Mermaid flowchart lines carry diagram semantics into a model request', () => {
   const line = '    C -->|no| DB[(PostgreSQL)]';
   const [flowchart] = captureExplainScopes(null, diagram('graph TD\n' + line));
-  const payload = prepareExplainEvidence(flowchart.excerpts, [], []).excerpts;
+  const payload = prepareExplainEvidence(flowchart.excerpts, []).excerpts;
   expect(payload.find((item) => item.text === line)).toMatchObject({
     text: line,
     format: 'mermaid-flowchart',
@@ -95,7 +95,7 @@ test('only Mermaid flowchart lines carry diagram semantics into a model request'
   root.firstChild.textContent = line;
   const [prose] = captureExplainScopes(null);
   expect(
-    prepareExplainEvidence(prose.excerpts, [], []).excerpts[0].format
+    prepareExplainEvidence(prose.excerpts, []).excerpts[0].format
   ).toBeUndefined();
 });
 
@@ -435,129 +435,34 @@ test('widening selects the actual containing section including the opening passa
   expect(captureExplainScopes(range)[0].containingSection).toBeUndefined();
 });
 
-test('web sources retain public page metadata and acquire separate local identities', () => {
-  const page = {
-    id: 'd1',
-    url: 'https://en.wikipedia.org/w/index.php?oldid=12',
-    title: 'Cedar',
-    publisher: 'Wikipedia',
-    text: 'Cedar holds the reservation for 12 minutes.',
-  };
-  const [first, second] = createExplainWebSources([
-    { ...page, url: 'javascript:void(0)' },
-    { ...page, url: 'https://user@publisher.org/path' },
-    { ...page, url: 'https://localhost/private' },
-    page,
-    page,
-    { ...page, text: 'A different passage at the same address.' },
-  ]);
-  expect(first).toMatchObject({
-    url: page.url,
-    domain: 'en.wikipedia.org',
-    publisher: 'Wikipedia',
-    title: 'Cedar',
-    text: page.text,
-    kind: 'web',
-  });
-  expect(second.id).not.toBe(first.id);
-  expect(first.id).not.toBe(page.id);
-  expect(createExplainWebSources([page])[0].id).not.toBe(first.id);
-  const bounded = createExplainWebSources(
-    [1, 2, 3, 4].map((i) => ({
-      ...page,
-      url: 'https://publisher.org/' + i,
-      title: '',
-      publisher: '',
-      text: 'x'.repeat(999) + '🌲',
-    }))
-  );
-  expect(bounded).toHaveLength(3);
-  expect(bounded[0]).toMatchObject({
-    text: 'x'.repeat(999),
-    title: 'publisher.org',
-    publisher: 'publisher.org',
-  });
-});
-
-test('mixes only selected web passages with the document and preserves the last displayed citation order', () => {
-  const docs = Array.from({ length: 6 }, (_, i) => ({
+test('reserves space for cited document passages and preserves their badge order', () => {
+  const docs = Array.from({ length: 7 }, (_, i) => ({
     id: 'd' + i,
     text: 'd'.repeat(1000),
     reveal: jest.fn(),
   }));
-  const [web, unchecked] = createExplainWebSources(
-    ['w', 'n'].map((letter) => ({
-      id: 'd0',
-      title: 'Guide',
-      publisher: 'Atlas Press',
-      text: letter.repeat(1000),
-      url: 'https://atlas.org/guide',
-    }))
-  );
   const history = [
-    { role: 'assistant', text: 'My sources.', sourceIds: [web.id, 'd5', 'd0'] },
+    { role: 'assistant', text: 'My sources.', sourceIds: ['d6', 'd0'] },
   ];
-  const result = prepareExplainEvidence(docs, [web], history);
-  expect(result.documentLimited).toBe(true);
-  expect(result.sources).toEqual([
-    docs[0],
-    docs[1],
-    docs[2],
-    docs[3],
-    docs[5],
-    web,
-  ]);
+  const result = prepareExplainEvidence(docs, history);
+  expect(result.sources).toEqual([...docs.slice(0, 5), docs[6]]);
   expect(result.history).toEqual(history);
-  expect(result.excerpts.reduce((sum, { text }) => sum + text.length, 0)).toBe(
-    6000
+  expect(result.excerpts).toEqual(
+    result.sources.map(({ id, text }) => ({ id, text }))
   );
-  expect(result.excerpts.map(({ id }) => id)).not.toContain(unchecked.id);
-  expect(result.excerpts[0]).toEqual({ id: 'd0', text: docs[0].text });
-  expect(result.excerpts.at(-1)).toEqual({
-    id: web.id,
-    text: web.text,
-    kind: 'web',
-    publisherLabel: 'Atlas Press',
-  });
 });
 
-test('removing a web passage drops the history using it and preserves complete newer source mappings', () => {
+test('drops history with unavailable passages and preserves complete newer source mappings', () => {
   const doc = { id: 'd1', text: 'Cedar.' };
-  const [web] = createExplainWebSources([
-    { url: 'https://atlas.org/cedar', title: 'Cedar', text: 'Quartz.' },
-  ]);
   const history = [
     { role: 'user', text: 'Compare these.' },
-    { role: 'assistant', text: 'One and two.', sourceIds: [web.id, doc.id] },
+    { role: 'assistant', text: 'One and two.', sourceIds: ['old', doc.id] },
     { role: 'user', text: 'Which tree is in the document?' },
     { role: 'assistant', text: 'Cedar.', sourceIds: [doc.id] },
   ];
-  const result = prepareExplainEvidence([doc], [], history);
-  expect(result).toEqual({
+  expect(prepareExplainEvidence([doc], history)).toEqual({
     sources: [doc],
     excerpts: [doc],
     history: history.slice(2),
-    documentLimited: false,
   });
-});
-
-test('reserves the combined passage-count budget for confirmed web sources and valid prior badges', () => {
-  const docs = Array.from({ length: 24 }, (_, i) => ({
-    id: 'd' + i,
-    text: 'Document ' + i,
-  }));
-  const webs = createExplainWebSources(
-    [1, 2, 3].map((i) => ({
-      url: 'https://atlas.org/item/' + i,
-      title: 'Page',
-      text: 'Web ' + i,
-    }))
-  );
-  const result = prepareExplainEvidence(docs, webs, [
-    { role: 'assistant', text: 'From the end.', sourceIds: ['d23'] },
-  ]);
-  expect(result.excerpts).toHaveLength(24);
-  expect(result.sources.slice(-3)).toEqual(webs);
-  expect(result.sources).toContain(docs[23]);
-  expect(result.documentLimited).toBe(true);
 });
