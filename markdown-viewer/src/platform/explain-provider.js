@@ -134,7 +134,7 @@ export async function explainAvailable() {
 
 /** @param {Omit<NativeExplainRequest,'requestId'>} input
  * @param {AbortSignal} signal
- * @returns {Promise<{text:string, sourceIds:string[]}>}
+ * @returns {Promise<{text:string, sourceIds:string[], needsClarification?:boolean}>}
  */
 export async function askExplain(input, signal) {
   signal.throwIfAborted();
@@ -159,6 +159,12 @@ export async function askExplain(input, signal) {
     const ids = new Set(input.excerpts.map((excerpt) => excerpt.id));
     if (reply.sourceIds.some((id) => !ids.has(id)))
       throw new Error('This answer couldn’t be matched to the document.');
+    if (!reply.sourceIds.length && reply.needsClarification === true)
+      return {
+        text: 'Which part of the previous answer or which source do you mean?',
+        sourceIds: [],
+        needsClarification: true,
+      };
     if (!reply.sourceIds.length)
       return {
         text: 'The selected source does not answer this question.',

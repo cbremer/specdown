@@ -8,18 +8,81 @@ final class ReaderExplanationTests: XCTestCase {
     func testCitationsMustMatchTheirOwnExcerpts() throws {
         let input = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second]]))
         let grounded = input.answer(text: "A timeout gets two retries.", evidence: [
-            (id: "s1", quote: "retries twice"), (id: "s1", quote: "after a timeout")
+            (id: "P1", quote: "retries twice"), (id: "P1", quote: "after a timeout")
         ])
         XCTAssertEqual(grounded["sourceIds"] as? [String], ["s1"])
 
-        for citation in [(id: "invented", quote: "retries twice"), (id: "s2", quote: "retries twice"),
-                         (id: "s1", quote: "permission error"), (id: "s1", quote: "  ")] {
+        for citation in [(id: "invented", quote: "retries twice"), (id: "P2", quote: "retries twice"),
+                         (id: "P1", quote: "permission error"), (id: "P1", quote: "  ")] {
             let ungrounded = input.answer(text: "A timeout gets two retries.", evidence: [
-                (id: "s1", quote: "retries twice"), citation
+                (id: "P1", quote: "retries twice"), citation
             ])
             XCTAssertNotNil(ungrounded["error"])
             XCTAssertNil(ungrounded["text"])
         }
+    }
+
+    func testOneMatchingPairOfQuoteMarksMayWrapAnExactCitationFromItsOwnPassage() throws {
+        let sentence = "The Quartz desk holds a reservation for 47 minutes. It prints an amber ticket."
+        let input = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, ["id": "quartz", "text": sentence]]]))
+        for quote in [sentence, "‘" + sentence + "’", "“" + sentence + "”", "'" + sentence + "'", "\"" + sentence + "\""] {
+            XCTAssertEqual(input.answer(text: "47 minutes.", evidence: [("P2", quote)])["sourceIds"] as? [String], ["quartz"])
+        }
+        for quote in ["‘It gives an amber ticket.’", "“It prints an amber ticket!”", "‘It prints an amber ticket.”",
+                      "‘It prints an amber ticket.", "‘“It prints an amber ticket.”’", "‘’", "‘ ’"] {
+            XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P2", quote)])["error"], quote)
+        }
+        let wrapped = "‘" + sentence + "’"
+        XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P1", wrapped)])["error"])
+        XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P9", wrapped)])["error"])
+        XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P2", wrapped), ("P1", wrapped)])["error"])
+    }
+
+    func testFollowUpCarriesDisplayedBadgesInAnswerOrderAndRequiresCurrentPassages() throws {
+        let history: [[String: Any]] = [
+            ["role": "user", "text": "What happens?"],
+            ["role": "assistant", "text": "Failures differ.", "sourceIds": ["s2", "s1"]]
+        ]
+        let question = "What does the second source say?"
+        let input = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second], "history": history, "question": question]))
+        let packet = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.questionPrompt().utf8)) as? [String: Any])
+        XCTAssertEqual(packet["question"] as? String, question)
+        let messages = try XCTUnwrap(packet["history"] as? [[String: Any]])
+        XCTAssertEqual(messages.last?["sourceBadges"] as? [String: String], ["Source 1": "P2", "Source 2": "P1"])
+        XCTAssertEqual((packet["excerpts"] as? [[String: String]])?.first, ["id": "P1", "text": first["text"]!])
+        XCTAssertEqual(input.lookupAnswer()?["sourceIds"] as? [String], ["s1"])
+        let direct = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second], "history": history,
+            "question": "What do sources 1 and 2 in your last answer refer to? Explain each one separately."]))
+        XCTAssertEqual(direct.lookupAnswer()?["sourceIds"] as? [String], ["s2", "s1"])
+        let withFailure = history + [["role": "user", "text": "Try again"], ["role": "assistant", "text": "Explanation stopped."]]
+        let latestCited = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second], "history": withFailure,
+            "question": "What does source 2 say?"]))
+        XCTAssertEqual(latestCited.lookupAnswer()?["sourceIds"] as? [String], ["s1"])
+        let latestOnly = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second], "history": withFailure,
+            "question": "What does source 2 in your last answer say?"]))
+        XCTAssertEqual(latestOnly.lookupAnswer()?["needsClarification"] as? Bool, true)
+        let semantic = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second], "history": history,
+            "question": "How many times does the client in source 2 retry?"]))
+        XCTAssertNil(semantic.lookupAnswer())
+        XCTAssertNotNil(semantic.answer(text: "Wrong passage", evidence: [(id:"P2", quote:"permission error")])["error"])
+        let fallback = try XCTUnwrap(semantic.lookupAnswer(afterUnverifiedReply: true))
+        XCTAssertEqual(fallback["sourceIds"] as? [String], ["s1"])
+        XCTAssertTrue((fallback["text"] as? String ?? "").contains("couldn’t verify"))
+        let comparison = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second], "history": history,
+            "question": "Compare sources 1 and 2. Why do they differ?"]))
+        XCTAssertNil(comparison.lookupAnswer())
+        for turns in [history, []] {
+            let orphan = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, second], "history": turns,
+                "question": "What does source 3 say?"]))
+            XCTAssertEqual(orphan.lookupAnswer()?["needsClarification"] as? Bool, true)
+        }
+        for (role, ids) in [("user", ["s1"]), ("assistant", ["stale"]), ("assistant", ["s1", "s1"])] {
+            XCTAssertNil(ReaderExplanationInput(["excerpts": [first], "history": [["role": role, "text": "prior", "sourceIds": ids]]]))
+        }
+        XCTAssertNil(input.answer(text: "Failures differ.", evidence: [(id: "P1", quote: "Failures differ.")])["text"])
+        let clarification = input.answer(text: "An unsupported assertion.", evidence: [], needsClarification: true)
+        XCTAssertEqual(clarification["needsClarification"] as? Bool, true)
+        XCTAssertFalse((clarification["text"] as? String ?? "").contains("unsupported assertion"))
     }
 
     func testEmptyEvidenceDiscardsUnsupportedAnswer() throws {

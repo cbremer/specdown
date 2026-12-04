@@ -537,6 +537,11 @@ export function readAloudStopWalkthrough() {
   if (readerSession?.kind === 'walkthrough') readAloudStop();
 }
 
+export function readAloudStopExplanation() {
+  if (readerSession?.kind === 'answer' || readerSession?.kind === 'walkthrough')
+    readerFinish(false);
+}
+
 export function readAloudStop() {
   readerFinish();
 }
