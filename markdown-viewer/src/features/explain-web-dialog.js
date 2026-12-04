@@ -194,18 +194,19 @@ export function createExplainWebDialog(modelAvailable, getDraft, changed) {
       pending?.abort();
       pending = null;
     }
-    mode.addEventListener('change', () => {
+    function editRequest() {
       cancelRequest();
-      field.value = '';
+      results = [];
+      renderResults();
       status.textContent = '';
       updateForm();
+    }
+    mode.addEventListener('change', () => {
+      field.value = '';
+      editRequest();
       field.focus();
     });
-    field.addEventListener('input', () => {
-      cancelRequest();
-      status.textContent = '';
-      updateForm();
-    });
+    field.addEventListener('input', editRequest);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (submit.disabled || pending) return;
