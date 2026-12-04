@@ -141,14 +141,26 @@ export async function askExplain(input, signal) {
   signal.throwIfAborted();
   const requestId = nextExplainRequestId();
   // Only selected evidence, its origin, and the conversation enter the local model.
-  // Link targets and publisher metadata stay in the renderer's source records.
-  const excerpts = input.excerpts.map(({ id, text, kind }) => {
-    if (kind !== undefined && kind !== 'web' && kind !== 'document')
-      throw new Error(
-        'This answer couldn’t be matched to the selected sources.'
-      );
-    return kind === 'web' ? { id, text, kind } : { id, text };
-  });
+  // The native reader matches publisher labels locally. Link targets stay in the renderer.
+  /** @type {NativeExplainRequest['excerpts']} */
+  const excerpts = input.excerpts.map(
+    ({ id, text, kind, format, diagramId, publisherLabel }) => {
+      if (kind !== undefined && kind !== 'web' && kind !== 'document')
+        throw new Error(
+          'This answer couldn’t be matched to the selected sources.'
+        );
+      if (kind === 'web')
+        return {
+          id,
+          text,
+          kind,
+          ...(publisherLabel ? { publisherLabel } : {}),
+        };
+      return format === 'mermaid-flowchart'
+        ? { id, text, format, diagramId }
+        : { id, text };
+    }
+  );
   const ids = new Set(excerpts.map(({ id }) => id));
   if (ids.size !== excerpts.length)
     throw new Error('This answer couldn’t be matched to the selected sources.');

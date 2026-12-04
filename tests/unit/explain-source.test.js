@@ -83,6 +83,22 @@ test.each([
   }
 );
 
+test('only Mermaid flowchart lines carry diagram semantics into a model request', () => {
+  const line = '    C -->|no| DB[(PostgreSQL)]';
+  const [flowchart] = captureExplainScopes(null, diagram('graph TD\n' + line));
+  const payload = prepareExplainEvidence(flowchart.excerpts, [], []).excerpts;
+  expect(payload.find((item) => item.text === line)).toMatchObject({
+    text: line,
+    format: 'mermaid-flowchart',
+  });
+  root.replaceChildren(document.createElement('p'));
+  root.firstChild.textContent = line;
+  const [prose] = captureExplainScopes(null);
+  expect(
+    prepareExplainEvidence(prose.excerpts, [], []).excerpts[0].format
+  ).toBeUndefined();
+});
+
 test('SVG citations match the label occurrence and preserve the reading DOM', () => {
   const button = diagram(timeoutDiagram, [
     'Submit job',
@@ -501,6 +517,7 @@ test('mixes only selected web passages with the document and preserves the last 
     id: web.id,
     text: web.text,
     kind: 'web',
+    publisherLabel: 'Atlas Press',
   });
 });
 

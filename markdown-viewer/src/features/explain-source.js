@@ -8,7 +8,7 @@ import { createSdModal } from '../core/modal.js';
 import { explainWebPageHost } from './explain-web-search.js';
 
 /** @typedef {ReturnType<typeof captureDocumentContext>} ExplainContext */
-/** @typedef {{id:string,kind?:'document',text:string,label:string,ariaLabel:string,reveal:()=>void}} ExplainExcerpt */
+/** @typedef {{id:string,kind?:'document',format?:'mermaid-flowchart',diagramId?:string,text:string,label:string,ariaLabel:string,reveal:()=>void}} ExplainExcerpt */
 /** @typedef {{text:string,label:string,branchLabel:string,sourceId:string,reveal:()=>void}} ExplainStep */
 /** @typedef {{key:string,kind:string,label:string,mark:()=>void,containingSection?:ExplainScope,sectionKey?:string,preview:string,excerpts:ExplainExcerpt[], coverage?:string,fallback?:string,walkthrough?:ExplainStep[]}} ExplainScope */
 /** @typedef {{node:Text,start:number,end:number}} ExplainRun */
@@ -120,9 +120,14 @@ export function prepareExplainEvidence(documentExcerpts, webSources, history) {
   const sources = [...selectedDocs, ...web.values()];
   return {
     sources,
-    excerpts: sources.map(({ id, text, kind }) =>
-      kind === 'web' ? { id, text, kind } : { id, text }
-    ),
+    excerpts: sources.map((entry) => {
+      const { id, text } = entry;
+      if (entry.kind === 'web')
+        return { id, text, kind: entry.kind, publisherLabel: entry.publisher };
+      return entry.format
+        ? { id, text, format: entry.format, diagramId: entry.diagramId }
+        : { id, text };
+    }),
     history: recent.slice(start),
     documentLimited: selectedDocs.length < documents.size,
   };
@@ -618,6 +623,9 @@ function makeExplainScope(kind, label, blocks, context) {
     const text = explainBlockText(block);
     const diagram =
       block.source !== undefined || isExplainMermaidCode(block.element);
+    const isFlowchart =
+      diagram &&
+      /^\s*(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\s*;?(?:\n|$)/i.test(text);
     const steps =
       diagram && kind !== 'selection'
         ? explainSequenceSteps(block, context)
@@ -656,7 +664,7 @@ function makeExplainScope(kind, label, blocks, context) {
             : block.element.matches(explainHeadings)
               ? explainLocation(block, '', 'heading')
               : explainLocation(block, '', '¶' + (block.paragraph || 1));
-          yield explainExcerpt(
+          const excerpt = explainExcerpt(
             block,
             offset,
             end,
@@ -665,6 +673,11 @@ function makeExplainScope(kind, label, blocks, context) {
             location,
             location.replace(/, ¶(\d+)$/, ', paragraph $1')
           );
+          if (isFlowchart) {
+            excerpt.format = 'mermaid-flowchart';
+            excerpt.diagramId = 'diagram-' + explainNodeId(block.element);
+          }
+          yield excerpt;
         }
         if (part.endsWith('\n')) line++;
         offset = end;

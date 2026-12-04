@@ -69,7 +69,14 @@ interface SpecdownOpenFailure {
 
 type ExplainRequest = {
   requestId: string;
-  excerpts: Array<{id: string; text: string; kind?: 'document' | 'web'}>;
+  excerpts: Array<{
+    id: string;
+    text: string;
+    kind?: 'document' | 'web';
+    format?: 'mermaid-flowchart';
+    diagramId?: string;
+    publisherLabel?: string;
+  }>;
   question: string;
   history: Array<{role: 'user' | 'assistant'; text: string; sourceIds?: string[]}>;
 };
