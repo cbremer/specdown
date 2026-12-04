@@ -14,6 +14,7 @@ const {
   CHANNEL: channel,
   RELEASE_VERSION: version,
   APP_REVISION: revision,
+  BUILD_NUMBER: build,
 } = process.env;
 const beta = channel === 'beta';
 
@@ -37,7 +38,7 @@ async function until(check, label) {
   throw new Error('Timed out waiting for ' + label);
 }
 
-async function readAbout(port) {
+async function checkViewer(port) {
   const url = await until(async () => {
     const response = await fetch(
       'http://127.0.0.1:' + port + '/json/list'
@@ -85,9 +86,46 @@ async function readAbout(port) {
       'viewer initialization'
     );
     await evaluate(
+      "window.loadFileContent('# Release check\\n\\nA lunar observation needs a clear sky.', 'Release check.md')"
+    );
+    await until(
+      () =>
+        evaluate(
+          "document.querySelector('#markdown-content h1')?.textContent === 'Release check'"
+        ),
+      'the source document'
+    );
+    await evaluate(
+      "document.getElementById('overflow-toggle').click(); document.querySelector('[data-reader-action=explain]').click()"
+    );
+    await until(
+      () =>
+        evaluate(
+          "document.querySelector('#explain-rail .explain-capability h3')?.textContent.includes('available')"
+        ),
+      'source-only Explain'
+    );
+    const reset = await evaluate(`(() => {
+      const panel = document.getElementById('explain-rail');
+      const picker = panel.querySelector('select');
+      const source = picker.value;
+      const button = [...panel.querySelectorAll('button')].find(item => item.textContent === 'New conversation');
+      if (button?.disabled || !button?.getClientRects().length) return false;
+      button.click();
+      return picker.value === source && picker === document.activeElement &&
+        panel.querySelector('.explain-conversation').childElementCount === 0 &&
+        panel.querySelector('[role=status]').textContent === 'New conversation started.';
+    })()`);
+    assert.equal(
+      reset,
+      true,
+      'New conversation resets the source-only panel and preserves the source'
+    );
+    await evaluate("document.querySelector('.sd-rail-close').click()");
+    await evaluate(
       "document.getElementById('header-more-toggle').click(); document.getElementById('about-button').click()"
     );
-    return await until(
+    const about = await until(
       () =>
         evaluate(`(() => {
       const title = document.getElementById('about-title')?.textContent;
@@ -96,6 +134,8 @@ async function readAbout(port) {
     })()`),
       'About dialog'
     );
+    const userAgent = await evaluate('navigator.userAgent');
+    return { about, electron: /Electron\/([\d.]+)/.exec(userAgent)?.[1] };
   } finally {
     socket.close();
   }
@@ -110,6 +150,8 @@ async function main() {
     asar.extractFile(path.join(resources, 'app.asar'), 'package.json')
   );
   assert.equal(metadata.version, version);
+  assert.equal(metadata.specdownBuild, build);
+  assert.equal(metadata.specdownSourceRevision, revision);
   assert.equal(
     metadata.name,
     beta ? 'specdown-desktop-beta' : requireApp('./package.json').name
@@ -137,7 +179,8 @@ async function main() {
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   try {
-    const about = await readAbout(port);
+    const { about, electron } = await checkViewer(port);
+    assert.equal(electron, requireApp('electron/package.json').version);
     assert.deepEqual(about, {
       title: beta ? 'SpecDown — Beta' : 'SpecDown',
       version: 'Version ' + version,
@@ -151,6 +194,9 @@ async function main() {
       channel,
       revision,
       version,
+      build,
+      testedNewConversation: true,
+      electron,
       packageName: metadata.name,
       packagedChannel: metadata.specdownChannel ?? 'production',
       about,

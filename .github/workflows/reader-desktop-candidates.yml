@@ -1,4 +1,4 @@
-name: Reader desktop candidates
+name: Reader desktop Beta candidates
 on:
   pull_request:
     branches: [codex/read-aloud-and-explain]
@@ -18,11 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        channel: [beta, prod]
     env:
-      APP_REVISION: 55ced8774ca16020460dad61b9f7fb6cf1f73393
+      APP_REVISION: fde7174e3cda18e718c752bd29f0f06dd85d508b
       RELEASE_VERSION: 0.0.236
-      CHANNEL: ${{ matrix.channel }}
+      CHANNEL: beta
+      BUILD_NUMBER: "264"
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -46,19 +46,18 @@ jobs:
           test "$(git rev-parse HEAD)" = "$APP_REVISION"
           npm ci
           npm version "$RELEASE_VERSION" --no-git-tag-version --ignore-scripts
+          npm pkg set "specdownBuild=$BUILD_NUMBER" "specdownSourceRevision=$APP_REVISION"
           node scripts/sync-version.js
           npm run build
-          options=(--x64 --publish never --config.directories.output=out)
-          if [[ "$CHANNEL" == beta ]]; then
-            options+=(--config electron-builder.beta.js)
-            options+=('--config.nsis.artifactName=SpecDown-Desktop-Beta-Setup-${version}.${ext}' '--config.linux.artifactName=SpecDown-Desktop-Beta-${version}.${ext}')
-          fi
+          options=(--x64 --publish never --config electron-builder.beta.js --config.directories.output=out)
+          options+=('--config.nsis.artifactName=SpecDown-Desktop-Beta-Setup-${version}-264-${arch}.${ext}')
+          options+=('--config.linux.artifactName=SpecDown-Desktop-Beta-${version}-264-${arch}.${ext}')
           if [[ "$RUNNER_OS" == Windows ]]; then
             npx --no-install electron-builder --win nsis "${options[@]}"
           else
             npx --no-install electron-builder --linux AppImage "${options[@]}"
           fi
-      - name: Install the NSIS candidate and test About
+      - name: Install and test the Windows Beta
         if: runner.os == 'Windows'
         shell: pwsh
         working-directory: app
@@ -70,7 +69,7 @@ jobs:
           $product = @(Get-ChildItem "$dest/*.exe" | Where-Object Name -NotLike 'Uninstall*')
           if ($product.Count -ne 1) { throw "Expected one installed application executable" }
           node ../.github/scripts/check-reader-desktop-candidate.cjs $product[0].FullName "$dest/resources" $setup.FullName
-      - name: Extract the AppImage and test About
+      - name: Extract and test the Linux Beta
         if: runner.os == 'Linux'
         shell: bash
         working-directory: app
@@ -81,7 +80,7 @@ jobs:
           xvfb-run -a node ../.github/scripts/check-reader-desktop-candidate.cjs "$root/AppRun" "$root/resources" "$image"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: SpecDown-${{ runner.os }}-${{ matrix.channel }}-${{ env.RELEASE_VERSION }}-x64
+          name: SpecDown-${{ runner.os }}-beta-${{ env.RELEASE_VERSION }}-${{ env.BUILD_NUMBER }}-x64
           path: |
             app/out/*.AppImage
             app/out/*.exe
