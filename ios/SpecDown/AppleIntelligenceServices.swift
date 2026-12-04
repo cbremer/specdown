@@ -22,6 +22,20 @@ struct ReaderExplanationInput {
         let id: String
         let choice: String
         let text: String
+
+        func containsCitation(_ quote: String) -> Bool {
+            guard !quote.isEmpty else { return false }
+            if text.range(of: quote, options: .literal) != nil { return true }
+            // The model sometimes supplies the printed quotation marks along with a verbatim passage.
+            // Remove only one matching outer pair, preserving every character inside it.
+            switch (quote.first, quote.last) {
+            case ("‘", "’"), ("“", "”"), ("'", "'"), ("\"", "\""):
+                let inner = quote.dropFirst().dropLast()
+                return !inner.allSatisfy(\.isWhitespace) && text.range(of: String(inner), options: .literal) != nil
+            default:
+                return false
+            }
+        }
     }
 
     struct Claim {
@@ -199,8 +213,8 @@ struct ReaderExplanationInput {
         let allowed = questionPassages
         for citation in evidence {
             let quote = citation.quote.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !quote.isEmpty, let excerpt = allowed.first(where: { $0.choice == citation.id }),
-                  excerpt.text.range(of: quote, options: .literal) != nil else { return invalid }
+            guard let excerpt = allowed.first(where: { $0.choice == citation.id }),
+                  excerpt.containsCitation(quote) else { return invalid }
             if !ids.contains(excerpt.id) { ids.append(excerpt.id) }
         }
         return ["text": text, "sourceIds": ids]

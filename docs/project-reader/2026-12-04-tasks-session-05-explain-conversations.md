@@ -12,6 +12,8 @@ The Beta acceptance check uses a passage with two distinguishable sources. Ask a
 
 The candidate returned the right passages when their order in the answer was reversed. The local Mac model resolved the Quartz follow-up to 47 minutes. On a harder question where its interpretation failed verification, the app showed the relevant Cedar passage and explicitly identified it as source text. A Chromium interaction check with a simulated native bridge opened a fresh conversation, typed a question and sent it at a 750 × 126 viewport to cover the compact keyboard layout.
 
+A longer test in the signed 264 Mac Beta exposed a second citation failure. The model selected the correct Quartz passage but enclosed its verbatim evidence in typographic quotation marks. The verifier looked for the entire string including the outer marks. The supplemental check first tests the full quote and then, for one matching pair of surrounding quotation marks, tests the text inside against the same passage. A paraphrase or a quote assigned to the wrong passage still fails verification.
+
 ## Optional web search
 
 The design proposal gives each search its own editable query and confirmation step, names the service that will receive it, and links web results to their publishers. Document-only explanations keep using the selected source on the device. Provider choice, query retention and cost are open decisions ahead of implementation. [Functional plan and acceptance cases in Linear](https://linear.app/zilla151/issue/ZIL-267/plan-opt-in-web-search-for-explain)

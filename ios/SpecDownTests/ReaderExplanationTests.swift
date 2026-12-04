@@ -22,6 +22,22 @@ final class ReaderExplanationTests: XCTestCase {
         }
     }
 
+    func testOneMatchingPairOfQuoteMarksMayWrapAnExactCitationFromItsOwnPassage() throws {
+        let sentence = "The Quartz desk holds a reservation for 47 minutes. It prints an amber ticket."
+        let input = try XCTUnwrap(ReaderExplanationInput(["excerpts": [first, ["id": "quartz", "text": sentence]]]))
+        for quote in [sentence, "‘" + sentence + "’", "“" + sentence + "”", "'" + sentence + "'", "\"" + sentence + "\""] {
+            XCTAssertEqual(input.answer(text: "47 minutes.", evidence: [("P2", quote)])["sourceIds"] as? [String], ["quartz"])
+        }
+        for quote in ["‘It gives an amber ticket.’", "“It prints an amber ticket!”", "‘It prints an amber ticket.”",
+                      "‘It prints an amber ticket.", "‘“It prints an amber ticket.”’", "‘’", "‘ ’"] {
+            XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P2", quote)])["error"], quote)
+        }
+        let wrapped = "‘" + sentence + "’"
+        XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P1", wrapped)])["error"])
+        XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P9", wrapped)])["error"])
+        XCTAssertNotNil(input.answer(text: "A claim.", evidence: [("P2", wrapped), ("P1", wrapped)])["error"])
+    }
+
     func testFollowUpCarriesDisplayedBadgesInAnswerOrderAndRequiresCurrentPassages() throws {
         let history: [[String: Any]] = [
             ["role": "user", "text": "What happens?"],
