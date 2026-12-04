@@ -215,12 +215,47 @@ export async function askExplain(input, signal) {
   }
 }
 
+/** A verified arrow can answer a relationship question, but it cannot prove a
+ * duration, price, definition or other fact. Before asking the model to
+ * interpret a paraphrase, require a request for a graph relationship. Literal
+ * branches (including numbers and units) have already been tried by the viewer.
+ * @param {string} question */
+function asksForDiagramRelationship(question) {
+  const text = question
+    .normalize('NFKC')
+    .toLowerCase()
+    .trim()
+    .replace(/[?.!]+$/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:and |please |(?:can|could|would) you )+/, '')
+    .replace(/^tell me /, '');
+  if (
+    /[?!;]/.test(text) ||
+    /\b(?:and|or|but) (?:what|why|how|where|which|who|when)\b/.test(text) ||
+    /\b(?:how (?:many|much|long|often|fast|quickly|expensive)|(?:the )?(?:most|least|fastest|slowest|cheapest|priciest))\b/.test(
+      text
+    )
+  )
+    return false;
+  return [
+    // "Where do arrivals come from?" and "Where does it end up on failure?"
+    /^where\b.*\b(?:go|goes|going|come from|comes from|send|sent|leads?|connects?|flows?|routed?|ends? up|arrives?|originates?)\b/,
+    // "Which connection would handle a failed lookup?"
+    /^(?:which|what) (?:other |next )?(?:connections?|branches|branch|paths?|routes?|arrows?|steps?|nodes?|destinations?|sources?) (?:would |could |will |can |does |do )?(?:it |this |that |we )?(?:handles?|takes?|leads?|receives?|feeds?|provides?|supplies|follows?|precedes?|comes?|connects?|sends?|go(?:es)?|reaches?|links?|points?|is next|are next)\b/,
+    /^(?:what|who) (?:directly )?(?:feeds?|sends?|receives?|follows?|precedes?|connects? to|points? to|leads? (?:in)?to|comes? (?:after|before|next))\b/,
+    /^what (?:happens|comes) (?:after|before|next|from there)\b/,
+    /^how\b.*\b(?:connect(?:s|ed)?|reach(?:es)?|get(?:s)? (?:to|from)|flow(?:s)? (?:to|from|through))\b/,
+    /^(?:trace|follow|show(?: me)?|walk me through) (?:the |a |an |this |that |its |next |other )*(?:connections?|branches|branch|paths?|routes?|arrows?|steps?|inputs?|outputs?)\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
 /** Run a graph-only question. A missing or invalid result leaves the shared reader in control.
  * @param {Omit<Parameters<NonNullable<NonNullable<Window['specdown']>['askDiagramWalk']>>[0], 'requestId'>} input @param {AbortSignal} signal
  * @returns {Promise<{edgeIds:string[],anchorNodeId:string,direction:'incoming'|'outgoing'|'path'}|null>}
  */
 export async function askDiagramWalk(input, signal) {
   signal.throwIfAborted();
+  if (!asksForDiagramRelationship(input.question)) return null;
   const requestId = nextExplainRequestId();
   const request = {
     requestId,
