@@ -22,6 +22,8 @@ Left to right: Pause/Resume (primary, `accent-color`), Stop, divider, a label (t
 | Walkthrough       | "Walkthrough · <diagram>" | "Step 5 of 6"                 | rate                          |
 | No voice          | toast, not the bar: "Read aloud needs a voice. Add one in System Settings → Accessibility → Spoken Content." | | |
 
+- On iPhone and iPad, **Voice** opens the **Reading voice** dialog. The compact rail shows the same action next to its playback chip. **Reading voice…** in the document’s More menu also opens the dialog before playback.
+- Select an installed voice or **System Default**. **Preview** plays a short sample and becomes **Stop preview**. **Use voice** saves the choice on this device. Closing discards the choice. If the reader was playing when opened, it resumes at the current sentence. If it was paused or idle, it stays that way.
 - Rate pill cycles 0.75×, 1×, 1.25×, 1.5×, 2×, or opens a small menu on long press or right-click.
 - Shortcuts: ⌥⌘R starts or toggles (Ctrl+Alt+R on Windows and Linux). Escape while focus is in the bar stops playback.
 

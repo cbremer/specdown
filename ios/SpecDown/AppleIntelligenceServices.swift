@@ -701,6 +701,7 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
     }()
     private var speaking: (utterance: AVSpeechUtterance, session: String, sentence: String)?
     #if os(iOS)
+    private let voices: ReaderSpeechVoices
     private var pendingAudioRelease: DispatchWorkItem?
     #endif
     private let diagramWalk = DiagramWalkController()
@@ -708,7 +709,11 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
     private var modelTask: Task<Void, Never>?
     private var modelRequestID: String?
 
-    init(speechEvent: @escaping ([String: Any]) -> Void, explainResult: @escaping (String, [String: Any]) -> Void) {
+    init(defaults: UserDefaults = .standard, speechEvent: @escaping ([String: Any]) -> Void,
+         explainResult: @escaping (String, [String: Any]) -> Void) {
+        #if os(iOS)
+        voices = ReaderSpeechVoices(defaults: defaults)
+        #endif
         self.speechEvent = speechEvent
         self.explainResult = explainResult
         super.init()
@@ -724,6 +729,13 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
         diagramWalk.reset()
     }
 
+    #if os(iOS)
+    func voiceSettings(_ command: [String: Any], reply: (String, [String: Any]) -> Void) {
+        guard let id = readerIdentifier(command["requestId"]) else { return }
+        reply(id, voices.settings(command, installed: AVSpeechSynthesisVoice.speechVoices()))
+    }
+    #endif
+
     func speech(_ command: [String: Any]) {
         guard let session = readerIdentifier(command["sessionId"]), let sentence = readerIdentifier(command["sentenceId"]),
               let action = command["action"] as? String else { return }
@@ -731,17 +743,33 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
             if speaking?.session == session && speaking?.sentence == sentence { stopSpeech() }
             return
         }
+        #if os(iOS)
+        guard action == "speak" || action == "preview" else { return }
+        #else
         guard action == "speak" else { return }
-        stopSpeech()
-        guard let text = command["text"] as? String, (1...500).contains(text.utf16.count),
-              let rate = command["rate"] as? Double, (0.75...2.0).contains(rate) else {
-            speechEvent(["type": "error", "sessionId": session, "sentenceId": sentence])
-            return
-        }
-        guard !AVSpeechSynthesisVoice.speechVoices().isEmpty else {
+        #endif
+        let installed = AVSpeechSynthesisVoice.speechVoices()
+        guard !installed.isEmpty else {
             speechEvent(["type": "error", "reason": "no-voice", "sessionId": session, "sentenceId": sentence])
             return
         }
+        guard let rate = command["rate"] as? Double, (0.75...2.0).contains(rate) else {
+            speechEvent(["type": "error", "sessionId": session, "sentenceId": sentence])
+            return
+        }
+        #if os(iOS)
+        guard let utterance = voices.utterance(for: command, installed: installed) else {
+            speechEvent(["type": "error", "sessionId": session, "sentenceId": sentence])
+            return
+        }
+        #else
+        guard let text = command["text"] as? String, (1...500).contains(text.utf16.count) else {
+            speechEvent(["type": "error", "sessionId": session, "sentenceId": sentence])
+            return
+        }
+        let utterance = AVSpeechUtterance(string: text)
+        #endif
+        stopSpeech()
         #if os(iOS)
         do {
             pendingAudioRelease?.cancel()
@@ -755,9 +783,6 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
             return
         }
         #endif
-        // A nil voice uses the system-selected voice. Recreate the utterance for
-        // every sentence so that a changed system voice or playback rate applies.
-        let utterance = AVSpeechUtterance(string: text)
         utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(rate))
         speaking = (utterance, session, sentence)
         synthesizer.speak(utterance)
