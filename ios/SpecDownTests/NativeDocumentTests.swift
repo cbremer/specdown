@@ -69,6 +69,20 @@ final class NativeDocumentTests: XCTestCase {
         }
     }
 
+    func testSidebarSettingsOpensOnColdStartWithoutDocument() async throws {
+        let bridge = WebBridge(defaults: UserDefaults(suiteName: suite)!)
+        bridge.openSettingsFromSidebar()
+        XCTAssertEqual(bridge.viewerPresentationRequest, 1)
+        let web = try await host(bridge, layoutMode: "pad")
+        try await wait("Settings opened from the sidebar") {
+            (try? await web.evaluateJavaScript("""
+                Array.from(document.querySelectorAll('[role="dialog"]')).some(dialog =>
+                  dialog.textContent.includes('App Icon') && dialog.textContent.includes('Reading Voice'))
+                """)) as? Bool == true
+        }
+        XCTAssertFalse(bridge.hasLoadedDocument)
+    }
+
     func testNativeReaderMenuRoutesToCurrentViewer() async throws {
         let bridge = WebBridge(defaults: UserDefaults(suiteName: suite)!)
         let web = try await host(bridge)

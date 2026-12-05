@@ -16,3 +16,4 @@ SpecDown’s shared viewer provides narration, source navigation, a Mermaid sequ
 | December 4, 2026 | [Session 08 · Tap a flowchart node and follow its arrows](2026-12-04-tasks-session-08-diagram-path-walkthrough.md) |
 | December 4, 2026 | [Session 09 · Explain answers an unrelated question and the source picker traps taps](2026-12-04-tasks-session-09-explain-topic-and-picker.md) |
 | December 5, 2026 | [Session 10 · Choose and preview a reading voice on iPhone and iPad](2026-12-05-tasks-session-10-reading-voice.md) |
+| December 5, 2026 | [Session 11 · App Icon and Reading Voice in Settings](2026-12-05-tasks-session-11-ios-settings.md) |

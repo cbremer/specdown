@@ -37,7 +37,7 @@ export function createReadingVoiceDialog(opener, rate, onClose) {
     if (document.hidden) dismiss(false);
   };
   const { scrim, dialog, body, footer } = createSdModal({
-    title: 'Reading voice',
+    title: 'Reading Voice',
     size: 'sm',
     onClose: () => {
       if (!saving) dismiss();
@@ -51,6 +51,16 @@ export function createReadingVoiceDialog(opener, rate, onClose) {
   const label = document.createElement('label');
   label.textContent = 'Voice';
   label.htmlFor = select.id;
+  const automaticHelp = document.createElement('p');
+  automaticHelp.id = 'reading-voice-automatic-help';
+  automaticHelp.textContent =
+    'Automatic uses the iOS reading voice. If you chose a Siri voice, iOS gives apps another voice in the same language.';
+  automaticHelp.hidden = true;
+  function updateAutomaticHelp() {
+    automaticHelp.hidden = select.value !== '';
+    if (automaticHelp.hidden) select.removeAttribute('aria-describedby');
+    else select.setAttribute('aria-describedby', automaticHelp.id);
+  }
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   status.textContent = 'Loading voices…';
@@ -62,7 +72,7 @@ export function createReadingVoiceDialog(opener, rate, onClose) {
   preview.textContent = 'Preview';
   use.textContent = 'Use voice';
   select.disabled = preview.disabled = use.disabled = true;
-  body.append(label, select, status);
+  body.append(label, select, automaticHelp, status);
   footer().append(preview, use);
   document.body.append(scrim);
   const releaseFocus = trapFocus(scrim);
@@ -78,7 +88,7 @@ export function createReadingVoiceDialog(opener, rate, onClose) {
     requestReaderVoices('list')
       .then(({ voices, selectedVoiceId }) => {
         if (closed) return;
-        select.replaceChildren(new Option('System Default', ''));
+        select.replaceChildren(new Option('Automatic', ''));
         const preferred = navigator.language.toLowerCase().split('-')[0];
         /** @type {Map<string, HTMLOptGroupElement>} */
         const groups = new Map();
@@ -109,6 +119,7 @@ export function createReadingVoiceDialog(opener, rate, onClose) {
         for (const [, group] of sorted) select.append(group);
         select.value = selectedVoiceId;
         if (select.selectedIndex < 0) select.value = '';
+        updateAutomaticHelp();
         select.disabled = preview.disabled = use.disabled = !voices.length;
         status.textContent = voices.length
           ? ''
@@ -121,6 +132,7 @@ export function createReadingVoiceDialog(opener, rate, onClose) {
       });
   }
   select.addEventListener('change', () => {
+    updateAutomaticHelp();
     stopPreview();
     status.textContent = '';
   });

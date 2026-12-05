@@ -28,6 +28,7 @@ import {
 } from './reader-actions.js';
 import { hasReaderVoicePicker } from '../platform/reader-voice.js';
 import { openReadingVoice } from './read-aloud.js';
+import { openIOSSettings } from './ios-settings.js';
 import { bookmarkCurrentFile } from './bookmarks.js';
 
 const el = (/** @type {string} */ id) => document.getElementById(id);
@@ -95,6 +96,11 @@ const OVERFLOW_ACTIONS = [
     isAvailable: () => isDesktop,
   },
   { targetId: 'view-toggle', label: 'Toggle raw / preview' },
+  {
+    label: 'Settings',
+    run: () => openIOSSettings(el('overflow-toggle')),
+    isAvailable: hasReaderVoicePicker,
+  },
 ];
 
 /** @type {HTMLElement | null} */
