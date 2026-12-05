@@ -33,6 +33,6 @@ The native reading commands use ⌥⌘R and ⌥⌘E on Mac and Apple hardware ke
 
 On iPad, the document toolbar and tab identify the active file. With the sidebar open, the viewer starts directly below the system status area. The sidebar keeps its own title and toggle. When the sidebar is hidden in a regular-width window, the detail pane shows the system’s Show Sidebar button.
 
-Open (Open from URL…, Open File) · Settings · Samples (Open Sample, Open Diagram Showcase) · Recent Files (name + location caption in `.secondary`; empty state "Open a file to remember it here.").
+Open (Open from URL…, Open File) · Samples (Open Sample, Open Diagram Showcase) · Recent Files (name + location caption in `.secondary`; empty state "Open a file to remember it here.").
 
-Settings is available before opening a document and from the document’s More menu. **App Icon** opens the native icon chooser. **Reading Voice** opens the same picker as the Read Aloud transport. The saved voice applies across documents on that device.
+On iPhone and iPad, the top-right **⋮** app menu contains **Settings** between **Allow Local Images…** and **About SpecDown**. It is available on the welcome screen and in the reader. **App Icon** opens the native icon chooser. **Reading Voice** is the single place to choose, preview, or reset the voice used by every document on the device.

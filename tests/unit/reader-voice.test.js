@@ -9,6 +9,18 @@ const settle = async () => {
   await Promise.resolve();
 };
 const voiceDialog = () => document.getElementById('reader-voice-dialog');
+const appSettings = () => document.getElementById('ios-settings-dialog');
+function openSettingsFromHeader() {
+  document.getElementById('header-more-toggle').click();
+  document.getElementById('ios-app-settings-menu-item').click();
+}
+async function openVoiceSettings() {
+  if (!appSettings()) openSettingsFromHeader();
+  const row = appSettings().querySelector('[aria-label="Reading Voice"]');
+  row.click();
+  await settle();
+  return row;
+}
 function button(text, root = document) {
   return [...root.querySelectorAll('button')].find(
     (el) => el.textContent === text
@@ -48,11 +60,7 @@ const commands = () =>
   post.mock.calls.map(([packet]) => packet.command).filter(Boolean);
 
 test('choosing and previewing are separate from saving a voice, including Automatic', async () => {
-  document.getElementById('ios-more-button').click();
-  const menu = document.getElementById('ios-reading-voice');
-  expect(menu.hidden).toBe(false);
-  menu.click();
-  await settle();
+  await openVoiceSettings();
   expect(voiceDialog().querySelector('select').value).toBe('a');
   expect(voiceDialog().querySelector('option[value=""]').textContent).toBe(
     'Automatic'
@@ -88,13 +96,12 @@ test('choosing and previewing are separate from saving a voice, including Automa
   expect(voiceDialog()).toBeNull();
   expect(saved).toBe('');
   expect(commands().some((c) => c.action === 'speak')).toBe(false);
-  openReadingVoice(menu);
-  await settle();
+  await openVoiceSettings();
   expect(voiceDialog().querySelector('select').value).toBe('');
 });
 
-test('Settings and the transport share the saved voice, including cancellation and focus restoration', async () => {
-  window.specdownOpenSettings();
+test('app Settings preserves the saved voice across documents and restores focus after cancellation', async () => {
+  openSettingsFromHeader();
   await settle();
   const settings = document.getElementById('ios-settings-dialog');
   const row = settings.querySelector('[aria-label="Reading Voice"]');
@@ -118,9 +125,13 @@ test('Settings and the transport share the saved voice, including cancellation a
   expect(saved).toBe('b');
   expect(current.textContent).toBe('Second');
   settings.querySelector('[aria-label="Close"]').click();
+  createTab('Another document.md', '<p>Another document.</p>');
   readAloudStart();
-  button('Voice', document.querySelector('.sd-transport')).click();
-  await settle();
+  expect(commands().at(-1)).toMatchObject({
+    action: 'speak',
+    text: 'Another document.',
+  });
+  await openVoiceSettings();
   expect(voiceDialog().querySelector('select').value).toBe('b');
 });
 
@@ -134,8 +145,7 @@ test('opening the picker immediately keeps delayed Settings replies separate fro
       voices: voiceExamples,
       selectedVoiceId: voiceId,
     });
-  openOverflowMenu();
-  button('Settings', document.querySelector('.overflow-menu')).click();
+  openSettingsFromHeader();
   const settings = document.getElementById('ios-settings-dialog');
   settings.querySelector('[aria-label="Reading Voice"]').click();
   reply(1, 'a');
@@ -155,9 +165,7 @@ test('opening the picker immediately keeps delayed Settings replies separate fro
 test('cancel resumes the same playing sentence with the saved voice, and respects a previously paused session', async () => {
   readAloudStart();
   const initial = commands().at(-1);
-  const entry = button('Voice', document.querySelector('.sd-transport'));
-  entry.click();
-  await settle();
+  const entry = await openVoiceSettings();
   expect(commands().at(-1)).toMatchObject({
     action: 'stop',
     sentenceId: initial.sentenceId,
@@ -185,19 +193,22 @@ test('cancel resumes the same playing sentence with the saved voice, and respect
 
 test('compact rail layout changes preserve the modal, and replacing the document stops the sample', async () => {
   const original = window.matchMedia;
+  let compact = false;
+  document.body.classList.add('ios-pad');
   window.matchMedia = () => ({
-    matches: true,
+    matches: compact,
     addEventListener: () => {},
     removeEventListener: () => {},
   });
   try {
     openSideRail('explain');
     readAloudListen('Answer.');
-    const voice = button('Voice', document.querySelector('.sd-rail-header'));
-    expect(voice.hidden).toBe(false);
-    voice.click();
-    await settle();
+    const header = document.querySelector('.sd-rail-header');
+    await openVoiceSettings();
+    compact = true;
     window.dispatchEvent(new Event('resize'));
+    expect(header.querySelector('#rail-playback-chip').hidden).toBe(false);
+    expect(button('Voice', header)).toBeUndefined();
     expect(voiceDialog().closest('[inert]')).toBeNull();
     button('Preview', voiceDialog()).click();
     const preview = commands().at(-1);
@@ -209,20 +220,39 @@ test('compact rail layout changes preserve the modal, and replacing the document
     });
   } finally {
     closeSideRail();
+    document.body.classList.remove('ios-pad');
     window.matchMedia = original;
   }
 });
 
 test('picker is withheld on the web and handles a missing or empty native catalog', async () => {
   available = [];
-  openReadingVoice(null);
-  await settle();
+  await openVoiceSettings();
   expect(button('Preview', voiceDialog()).disabled).toBe(true);
   expect(voiceDialog().querySelector('[role=status]').textContent).toMatch(
     /Add a voice/
   );
   voiceDialog().querySelector('[aria-label="Close"]').click();
+  appSettings().querySelector('[aria-label="Close"]').click();
   delete window.iosNative;
-  openReadingVoice(null);
+  openSettingsFromHeader();
+  expect(appSettings()).toBeNull();
   expect(voiceDialog()).toBeNull();
+});
+
+test('document menus and the playing transport have no voice-setting entry on iOS', () => {
+  document.getElementById('ios-more-button').click();
+  expect(document.querySelector('#ios-action-sheet').textContent).not.toMatch(
+    /reading voice/i
+  );
+  closeIOSActionSheet();
+  openOverflowMenu();
+  expect(document.querySelector('.overflow-menu').textContent).not.toMatch(
+    /reading voice/i
+  );
+  closeOverflowMenu();
+  readAloudStart();
+  const transport = document.querySelector('.sd-transport');
+  expect(button('Voice', transport)).toBeUndefined();
+  expect(transport.querySelector('[aria-label="Stop"]')).toBeTruthy();
 });

@@ -292,9 +292,8 @@ describe('reader menu and shortcuts', () => {
       ...document.querySelector('#ios-action-sheet .ios-sheet-actions')
         .children,
     ];
-    expect(mobile.slice(0, 4).map((item) => item.id)).toEqual([
+    expect(mobile.slice(0, 3).map((item) => item.id)).toEqual([
       'ios-read-aloud',
-      'ios-reading-voice',
       'ios-explain',
       'ios-reading-divider',
     ]);

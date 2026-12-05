@@ -64,12 +64,6 @@ struct ContentView: View {
                 }
             }
 
-            Section {
-                Button { bridge.openSettingsFromSidebar() } label: {
-                    Label("Settings", systemImage: "gearshape")
-                }
-            }
-
             Section("Samples") {
                 Button {
                     bridge.openBundledSampleFromSidebar(named: "sample.md")
