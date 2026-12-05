@@ -5,7 +5,6 @@
 
 import {
   requestNativeOpenIfAvailable,
-  requestAppIconPickerIfAvailable,
   performPrint,
   closeIOSActionSheet,
   closeIOSTocSheet,
@@ -26,6 +25,7 @@ import { openFileInfoSheet } from '../features/file-info.js';
 import { openSearch } from '../features/search.js';
 import { hasReaderVoicePicker } from './reader-voice.js';
 import { openReadingVoice } from '../features/read-aloud.js';
+import { openIOSSettings } from '../features/ios-settings.js';
 import { prepareReaderMenu, readerActionsAvailable, readerMenuReadLabel, runReaderMenuAction } from '../features/reader-actions.js';
 import { requestIOSURLEntry } from './ios-url-entry.js';
 
@@ -34,11 +34,16 @@ const iosWiringEl = (/** @type {string} */ id) => document.getElementById(id);
 /** Bind every iOS chrome button. Safe to call on every surface (no-ops when
  * the elements are hidden; they exist in the shared index.html). */
 export function setupIOSEventListeners() {
-  for (const id of ['ios-app-icon-button', 'ios-welcome-app-icon-button']) {
+  if (hasReaderVoicePicker()) {
+    window.specdownOpenSettings = () => openIOSSettings();
+    const welcomeSettings = iosWiringEl('ios-welcome-settings-button');
+    if (welcomeSettings) welcomeSettings.style.display = '';
+  }
+  for (const id of ['ios-settings-button', 'ios-welcome-settings-button']) {
     iosWiringEl(id)?.addEventListener('click', (event) => {
       event.stopPropagation();
       closeIOSActionSheet();
-      requestAppIconPickerIfAvailable();
+      openIOSSettings(id === 'ios-settings-button' ? iosMoreButton : iosWiringEl(id));
     });
   }
   iosWiringEl('ios-bookmark-button')?.addEventListener('click', () => { closeIOSActionSheet(); bookmarkCurrentFile(); });

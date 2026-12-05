@@ -99,6 +99,48 @@
   display: grid;
   gap: var(--space-2);
 }
+#ios-settings-dialog[hidden] {
+  display: none;
+}
+.ios-settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-3) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.ios-settings-row + .ios-settings-row {
+  border-top: 1px solid var(--border-color);
+}
+.ios-settings-row::after {
+  content: '';
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-inline-start: auto;
+  border: solid var(--text-secondary);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+  flex: none;
+}
+.ios-settings-value {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.ios-settings-row:has(.ios-settings-value)::after {
+  margin-inline-start: 0;
+}
+#reading-voice-automatic-help {
+  margin: 0;
+  color: var(--text-secondary);
+}
 #reader-voice-dialog label {
   font-weight: 600;
 }

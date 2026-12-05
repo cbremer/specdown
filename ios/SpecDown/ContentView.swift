@@ -64,9 +64,9 @@ struct ContentView: View {
                 }
             }
 
-            Section("Appearance") {
-                Button { bridge.showsAppIconPicker = true } label: {
-                    Label("App Icon", systemImage: "app.badge")
+            Section {
+                Button { bridge.openSettingsFromSidebar() } label: {
+                    Label("Settings", systemImage: "gearshape")
                 }
             }
 
@@ -266,8 +266,8 @@ private struct AdaptiveViewerShell<Sidebar: View>: View {
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: bridge.viewerPresentationRequest) { _ in
-            // Sidebar buttons are not navigation links. A chosen file or error
-            // must bring the viewer back even when the columns have collapsed.
+            // Sidebar actions can present content in the detail column even
+            // when the split view has collapsed to the sidebar.
             compactColumn = .detail
         }
     }

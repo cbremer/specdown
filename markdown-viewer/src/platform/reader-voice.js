@@ -10,6 +10,13 @@ export function hasReaderVoicePicker() {
   return !!(window.iosNative && window.webkit?.messageHandlers?.specdown);
 }
 
+/** @type {Map<string, (reply:ReaderVoiceReply)=>void>} */
+const readerVoiceRequests = new Map();
+/** @param {string} id @param {ReaderVoiceReply} reply */
+function deliverReaderVoiceReply(id, reply) {
+  readerVoiceRequests.get(id)?.(reply);
+}
+
 /** @param {'list'|'select'} action @param {string} [voiceId]
  * @returns {Promise<{voices:ReaderVoice[], selectedVoiceId:string}>} */
 export function requestReaderVoices(action, voiceId) {
@@ -23,18 +30,22 @@ export function requestReaderVoices(action, voiceId) {
     }, 5000);
     function finish() {
       clearTimeout(timer);
-      if (window.specdownVoiceResult === receive)
+      readerVoiceRequests.delete(requestId);
+      if (
+        !readerVoiceRequests.size &&
+        window.specdownVoiceResult === deliverReaderVoiceReply
+      )
         delete window.specdownVoiceResult;
     }
-    /** @param {string} id @param {ReaderVoiceReply} reply */
-    function receive(id, reply) {
-      if (id !== requestId) return;
+    /** @param {ReaderVoiceReply} reply */
+    function receive(reply) {
       finish();
       if (reply && 'voices' in reply && Array.isArray(reply.voices))
         resolve(reply);
       else fail();
     }
-    window.specdownVoiceResult = receive;
+    readerVoiceRequests.set(requestId, receive);
+    window.specdownVoiceResult = deliverReaderVoiceReply;
     try {
       if (!handler) throw new Error();
       handler.postMessage({

@@ -42,11 +42,14 @@ describe('iOS renderer integration', () => {
     expect(fileInput.click).not.toHaveBeenCalled();
   });
 
-  it.each(['ios-welcome-app-icon-button', 'ios-app-icon-button'])('opens the native icon picker from %s', (id) => {
-    window.webkit.messageHandlers.specdown.postMessage.mockClear();
+  it.each(['ios-welcome-settings-button', 'ios-settings-button'])('opens Settings and the native icon picker from %s', (id) => {
     document.getElementById(id).click();
-    expect(window.webkit.messageHandlers.specdown.postMessage).toHaveBeenCalledTimes(1);
+    const settings = document.querySelector('#ios-settings-dialog');
+    expect(settings.querySelector('h2').textContent).toBe('Settings');
+    const icon = [...settings.querySelectorAll('button')].find((item) => item.textContent === 'App Icon');
+    icon.click();
     expect(window.webkit.messageHandlers.specdown.postMessage).toHaveBeenCalledWith({ action: 'showAppIconPicker' });
+    expect(settings.isConnected).toBe(true);
   });
 
   it('shows bundled sample actions on iOS', () => {
