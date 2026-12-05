@@ -1,11 +1,11 @@
 import { createSdModal } from '../core/modal.js';
-import { canRestoreNonEditableFocus, trapFocus } from '../core/focus-trap.js';
+import { trapFocus } from '../core/focus-trap.js';
 import { requestReaderVoices } from '../platform/reader-voice.js';
 import { previewReaderVoice } from '../platform/speech.js';
 
-/** @param {HTMLElement|null} opener @param {number} rate
+/** @param {number} rate
  * @param {(resume:boolean)=>void} onClose */
-export function createReadingVoiceDialog(opener, rate, onClose) {
+export function createReadingVoiceDialog(rate, onClose) {
   let closed = false;
   let saving = false;
   let interrupted = false;
@@ -28,8 +28,6 @@ export function createReadingVoiceDialog(opener, rate, onClose) {
     document.removeEventListener('visibilitychange', onVisibility);
     releaseFocus();
     scrim.remove();
-    if (canRestoreNonEditableFocus(opener))
-      opener?.focus({ preventScroll: true });
     onClose(resume && !interrupted);
   }
   const onPageHide = () => dismiss(false);

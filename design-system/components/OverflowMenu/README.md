@@ -8,6 +8,8 @@ Overflow menu: the "⋮" dropdown that holds long-tail toolbar actions and the h
 - Items are full-width text buttons with padding 0.55rem 0.75rem and `radius-md`. Hover fills with `accent-color` / `text-on-accent`.
 - **The consumer provides:** the items, with labels in sentence case and an ellipsis when a further step follows.
 
+On iPhone and iPad, the top-right app menu places **Settings** immediately after **Allow Local Images…** and before **About SpecDown**. The document overflow menu contains actions for the open document. Read Aloud uses the voice chosen in app Settings.
+
 ## Reading group (ZIL-255)
 
 Add a reading group above the existing items, then `.overflow-menu-separator`:

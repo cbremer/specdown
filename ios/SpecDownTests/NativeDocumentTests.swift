@@ -69,12 +69,18 @@ final class NativeDocumentTests: XCTestCase {
         }
     }
 
-    func testSidebarSettingsOpensOnColdStartWithoutDocument() async throws {
+    func testAppMenuOpensSettingsWithoutDocument() async throws {
         let bridge = WebBridge(defaults: UserDefaults(suiteName: suite)!)
-        bridge.openSettingsFromSidebar()
-        XCTAssertEqual(bridge.viewerPresentationRequest, 1)
-        let web = try await host(bridge, layoutMode: "pad")
-        try await wait("Settings opened from the sidebar") {
+        let web = try await host(bridge)
+        _ = try await web.evaluateJavaScript("document.getElementById('header-more-toggle').click()")
+        try await wait("Settings visible in the app menu") {
+            (try? await web.evaluateJavaScript("""
+                document.querySelector('#header-more-menu:not([hidden]) #ios-app-settings-menu-item')
+                  ?.getClientRects().length > 0
+                """)) as? Bool == true
+        }
+        _ = try await web.evaluateJavaScript("document.getElementById('ios-app-settings-menu-item').click()")
+        try await wait("Settings opened from the app menu") {
             (try? await web.evaluateJavaScript("""
                 Array.from(document.querySelectorAll('[role="dialog"]')).some(dialog =>
                   dialog.textContent.includes('App Icon') && dialog.textContent.includes('Reading Voice'))

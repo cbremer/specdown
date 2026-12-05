@@ -566,22 +566,18 @@ function readerResumeDocument() {
 /** @type {null|(()=>void)} */
 let dismissReadingVoice = null;
 
-/** @param {HTMLElement|null} opener @param {() => void} [onClose] */
-export function openReadingVoice(opener, onClose) {
+/** @param {() => void} onClose */
+export function openReadingVoice(onClose) {
   if (!hasReaderVoicePicker() || dismissReadingVoice) return;
   const session = readerSession;
   const wasPlaying = !!session && !session.paused;
   readAloudPause();
-  dismissReadingVoice = createReadingVoiceDialog(
-    opener,
-    readerRate,
-    (resume) => {
-      dismissReadingVoice = null;
-      if (resume && wasPlaying && readerSession === session && !document.hidden)
-        readAloudResume();
-      onClose?.();
-    }
-  );
+  dismissReadingVoice = createReadingVoiceDialog(readerRate, (resume) => {
+    dismissReadingVoice = null;
+    if (resume && wasPlaying && readerSession === session && !document.hidden)
+      readAloudResume();
+    onClose();
+  });
 }
 
 function readerCreateControls() {
@@ -741,14 +737,6 @@ function readerCreateControls() {
     options
   );
   bar.append(pause, stop, divider, label, skip, resume, rate, menu);
-  const voiceButton = () => {
-    const voice = button('Voice', 'sd-transport-pill', () =>
-      openReadingVoice(voice)
-    );
-    voice.setAttribute('aria-haspopup', 'dialog');
-    return voice;
-  };
-  if (hasReaderVoicePicker()) bar.insertBefore(voiceButton(), rate);
   anchor.append(bar);
   const host = document.getElementById('content-main');
   const pane = document.getElementById('markdown-content');
@@ -757,14 +745,11 @@ function readerCreateControls() {
   const chip = /** @type {HTMLButtonElement|null} */ (
     document.getElementById('rail-playback-chip')
   );
-  const chipVoice = chip && hasReaderVoicePicker() ? voiceButton() : null;
-  if (chipVoice) chip?.after(chipVoice);
   chip?.addEventListener('click', () => readAloudToggle(), options);
   function layout() {
     const compactRail =
       sideRailCompact() && document.body.classList.contains('side-rail-open');
     if (chip) chip.hidden = !compactRail;
-    if (chipVoice) chipVoice.hidden = !compactRail;
     bar.hidden = compactRail;
     if (compactRail || !host || !pane) return;
     // The preview can share content-main with a horizontal or vertical raw pane.
@@ -814,7 +799,6 @@ function readerCreateControls() {
       observer?.disconnect();
       abort.abort();
       if (chip) chip.hidden = true;
-      chipVoice?.remove();
       anchor.remove();
     },
   };

@@ -106,7 +106,7 @@ Channel folders are `dev/`, `beta/` and `prod/`. They are created as builds arri
 
 With a document open in preview, open **More (⋯)**. Select text first for **Read selection**, or choose **Read from here** to start at the current heading. The floating playback bar shows the active sentence and lets you pause, stop or change speed. Use ⌥⌘R on Apple devices or Ctrl+Alt+R on Windows and Linux to start or pause reading. On Windows and Linux, the desktop app can fall back to Windows system speech or an installed `espeak-ng` / `espeak` executable when Chromium has no usable local voice.
 
-On iPhone and iPad, open **Settings** to change the **App Icon** or **Reading Voice**. You can also tap **Voice** in Read Aloud while a document is playing. Choose a voice, tap **Preview** to hear a sample, then tap **Use voice** to save it for every document on that device.
+On iPhone and iPad, open the **⋮** menu in the top-right corner and choose **Settings** to change the **App Icon** or **Reading Voice**. In Reading Voice, tap **Preview** to hear a sample, then **Use voice** to save your choice. Read Aloud uses that voice in every document on this device.
 
 Choose **Automatic** to let iOS select the reading voice. If your iOS reading voice is Siri, Apple supplies apps with another voice in the same language. [Apple’s explanation of reading voices](https://developer.apple.com/videos/play/wwdc2020/10022/?time=184)
 
