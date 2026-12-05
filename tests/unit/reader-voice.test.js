@@ -47,13 +47,18 @@ afterEach(() => {
 const commands = () =>
   post.mock.calls.map(([packet]) => packet.command).filter(Boolean);
 
-test('choosing and previewing are separate from saving a voice, including System Default', async () => {
+test('choosing and previewing are separate from saving a voice, including Automatic', async () => {
   document.getElementById('ios-more-button').click();
   const menu = document.getElementById('ios-reading-voice');
   expect(menu.hidden).toBe(false);
   menu.click();
   await settle();
   expect(voiceDialog().querySelector('select').value).toBe('a');
+  expect(voiceDialog().querySelector('option[value=""]').textContent).toBe(
+    'Automatic'
+  );
+  const help = voiceDialog().querySelector('#reading-voice-automatic-help');
+  expect(help.hidden).toBe(true);
   expect(voiceDialog().querySelector('optgroup').label).toMatch(/English/);
   pickVoice('b');
   expect(commands()).toEqual([]);
@@ -63,6 +68,8 @@ test('choosing and previewing are separate from saving a voice, including System
   expect(firstPreview.text).toBeUndefined();
   expect(saved).toBe('a');
   pickVoice('');
+  expect(help.hidden).toBe(false);
+  expect(help.textContent).toMatch(/Siri.*same language/);
   expect(commands().at(-1)).toMatchObject({
     action: 'stop',
     sessionId: firstPreview.sessionId,
@@ -84,6 +91,65 @@ test('choosing and previewing are separate from saving a voice, including System
   openReadingVoice(menu);
   await settle();
   expect(voiceDialog().querySelector('select').value).toBe('');
+});
+
+test('Settings and the transport share the saved voice, including cancellation and focus restoration', async () => {
+  window.specdownOpenSettings();
+  await settle();
+  const settings = document.getElementById('ios-settings-dialog');
+  const row = settings.querySelector('[aria-label="Reading Voice"]');
+  const current = row.querySelector('span');
+  expect(current.textContent).toBe('First');
+  row.click();
+  await settle();
+  expect(settings.hidden).toBe(true);
+  expect(voiceDialog().querySelector('select').value).toBe('a');
+  pickVoice('b');
+  button('Use voice', voiceDialog()).click();
+  await settle();
+  expect(settings.hidden).toBe(false);
+  expect(current.textContent).toBe('Second');
+  expect(document.activeElement).toBe(row);
+  row.click();
+  await settle();
+  pickVoice('');
+  voiceDialog().querySelector('[aria-label="Close"]').click();
+  await settle();
+  expect(saved).toBe('b');
+  expect(current.textContent).toBe('Second');
+  settings.querySelector('[aria-label="Close"]').click();
+  readAloudStart();
+  button('Voice', document.querySelector('.sd-transport')).click();
+  await settle();
+  expect(voiceDialog().querySelector('select').value).toBe('b');
+});
+
+test('opening the picker immediately keeps delayed Settings replies separate from the saved selection', async () => {
+  const requests = [];
+  post.mockImplementation(({ action, data }) => {
+    if (action === 'readerVoice') requests.push(data);
+  });
+  const reply = (index, voiceId) =>
+    window.specdownVoiceResult(requests[index].requestId, {
+      voices: voiceExamples,
+      selectedVoiceId: voiceId,
+    });
+  openOverflowMenu();
+  button('Settings', document.querySelector('.overflow-menu')).click();
+  const settings = document.getElementById('ios-settings-dialog');
+  settings.querySelector('[aria-label="Reading Voice"]').click();
+  reply(1, 'a');
+  await settle();
+  pickVoice('b');
+  button('Use voice', voiceDialog()).click();
+  reply(2, 'b');
+  await settle();
+  reply(3, 'b');
+  reply(0, 'a');
+  await settle();
+  expect(settings.querySelector('.ios-settings-value').textContent).toBe(
+    'Second'
+  );
 });
 
 test('cancel resumes the same playing sentence with the saved voice, and respects a previously paused session', async () => {

@@ -566,8 +566,8 @@ function readerResumeDocument() {
 /** @type {null|(()=>void)} */
 let dismissReadingVoice = null;
 
-/** @param {HTMLElement|null} opener */
-export function openReadingVoice(opener) {
+/** @param {HTMLElement|null} opener @param {() => void} [onClose] */
+export function openReadingVoice(opener, onClose) {
   if (!hasReaderVoicePicker() || dismissReadingVoice) return;
   const session = readerSession;
   const wasPlaying = !!session && !session.paused;
@@ -579,6 +579,7 @@ export function openReadingVoice(opener) {
       dismissReadingVoice = null;
       if (resume && wasPlaying && readerSession === session && !document.hidden)
         readAloudResume();
+      onClose?.();
     }
   );
 }
