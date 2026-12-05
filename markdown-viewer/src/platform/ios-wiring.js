@@ -24,6 +24,8 @@ import { openAnnotationPanel } from '../features/annotations.js';
 import { startPresentation } from '../features/presentation.js';
 import { openFileInfoSheet } from '../features/file-info.js';
 import { openSearch } from '../features/search.js';
+import { hasReaderVoicePicker } from './reader-voice.js';
+import { openReadingVoice } from '../features/read-aloud.js';
 import { prepareReaderMenu, readerActionsAvailable, readerMenuReadLabel, runReaderMenuAction } from '../features/reader-actions.js';
 import { requestIOSURLEntry } from './ios-url-entry.js';
 
@@ -46,6 +48,11 @@ export function setupIOSEventListeners() {
   iosWiringEl('ios-find-button')?.addEventListener('click', () => { closeIOSActionSheet(); openSearch(); });
   const iosRead = iosWiringEl('ios-read-aloud');
   const iosExplain = iosWiringEl('ios-explain');
+  const iosVoice = iosWiringEl('ios-reading-voice');
+  iosVoice?.addEventListener('click', () => {
+    closeIOSActionSheet();
+    openReadingVoice(iosMoreButton);
+  });
   iosRead?.addEventListener('click', () => {
     closeIOSActionSheet();
     runReaderMenuAction('read');
@@ -148,6 +155,7 @@ export function setupIOSEventListeners() {
         iosRead.hidden = !readerActionsAvailable();
         iosRead.textContent = readerMenuReadLabel();
       }
+      if (iosVoice) iosVoice.hidden = !readerActionsAvailable() || !hasReaderVoicePicker();
       if (iosExplain) iosExplain.hidden = !readerActionsAvailable();
       const divider = iosWiringEl('ios-reading-divider');
       if (divider) divider.hidden = !readerActionsAvailable();

@@ -181,6 +181,7 @@ declare global {
   interface Window { specdownSourceSaveResult?: (id:string, result: {status:string; copied?:boolean; message?:string; content?:string; filePath?:string; filename?:string; sourceMeta?:import('../core/state.js').TabSourceMeta|null})=>void; }
   interface Window {
     specdownReaderAction?: (action: 'read' | 'explain') => void;
+    specdownVoiceResult?: (id: string, reply: import('../platform/reader-voice.js').ReaderVoiceReply) => void;
     specdownSpeechEvent?: (event: import('../platform/speech.js').ReaderSpeechEvent) => void;
     specdownExplainResult?: (requestId: string, reply: ExplainReply) => void;
     /** Electron preload bridge (desktop only). */

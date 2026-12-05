@@ -230,7 +230,7 @@ function watchSideRail(rail) {
           node instanceof HTMLElement &&
           node !== el &&
           !node.hasAttribute('inert') &&
-          !['toast-region', 'annotation-editor-backdrop'].includes(node.id)
+          !['toast-region', 'annotation-editor-backdrop', 'reader-voice-dialog'].includes(node.id)
         ) {
           node.setAttribute('inert', '');
           isolated.add(node);

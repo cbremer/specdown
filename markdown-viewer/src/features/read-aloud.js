@@ -4,6 +4,8 @@ import {
 } from '../core/document-context.js';
 import { iconSvg } from '../core/icons.js';
 import { setBrandNarrationProgress } from '../core/brand-moments.js';
+import { createReadingVoiceDialog } from './reading-voice-dialog.js';
+import { hasReaderVoicePicker } from '../platform/reader-voice.js';
 import { speakReaderUtterance } from '../platform/speech.js';
 import { showToast } from './toast.js';
 import { sideRailCompact } from './side-rail.js';
@@ -341,6 +343,7 @@ function readerContextIsCurrent() {
 
 /** @param {boolean} [restoreFocus] */
 function readerFinish(restoreFocus = true) {
+  dismissReadingVoice?.();
   readerAnnounceStep(null);
   const chipFocused =
     !!readerControls?.chip && readerControls.chip === document.activeElement;
@@ -422,6 +425,7 @@ function readerAdvance() {
 /** @param {Iterator<ReadAloudSentence>} queue @param {ReadAloudSession['kind']} kind
  * @param {string} [title] @param {number|null} [total] */
 function readerBegin(queue, kind, title = '', total = null) {
+  dismissReadingVoice?.();
   const first = queue.next();
   if (first.done) {
     showToast('There is no text to read here.');
@@ -530,6 +534,7 @@ export function readAloudPause() {
 }
 
 export function readAloudResume() {
+  if (dismissReadingVoice) return;
   if (readerSession?.paused) readerPlay();
 }
 
@@ -556,6 +561,26 @@ export function readAloudReset() {
 function readerResumeDocument() {
   if (readerSavedDocument) readerFinish(false);
   readAloudResume();
+}
+
+/** @type {null|(()=>void)} */
+let dismissReadingVoice = null;
+
+/** @param {HTMLElement|null} opener */
+export function openReadingVoice(opener) {
+  if (!hasReaderVoicePicker() || dismissReadingVoice) return;
+  const session = readerSession;
+  const wasPlaying = !!session && !session.paused;
+  readAloudPause();
+  dismissReadingVoice = createReadingVoiceDialog(
+    opener,
+    readerRate,
+    (resume) => {
+      dismissReadingVoice = null;
+      if (resume && wasPlaying && readerSession === session && !document.hidden)
+        readAloudResume();
+    }
+  );
 }
 
 function readerCreateControls() {
@@ -715,6 +740,14 @@ function readerCreateControls() {
     options
   );
   bar.append(pause, stop, divider, label, skip, resume, rate, menu);
+  const voiceButton = () => {
+    const voice = button('Voice', 'sd-transport-pill', () =>
+      openReadingVoice(voice)
+    );
+    voice.setAttribute('aria-haspopup', 'dialog');
+    return voice;
+  };
+  if (hasReaderVoicePicker()) bar.insertBefore(voiceButton(), rate);
   anchor.append(bar);
   const host = document.getElementById('content-main');
   const pane = document.getElementById('markdown-content');
@@ -723,11 +756,14 @@ function readerCreateControls() {
   const chip = /** @type {HTMLButtonElement|null} */ (
     document.getElementById('rail-playback-chip')
   );
+  const chipVoice = chip && hasReaderVoicePicker() ? voiceButton() : null;
+  if (chipVoice) chip?.after(chipVoice);
   chip?.addEventListener('click', () => readAloudToggle(), options);
   function layout() {
     const compactRail =
       sideRailCompact() && document.body.classList.contains('side-rail-open');
     if (chip) chip.hidden = !compactRail;
+    if (chipVoice) chipVoice.hidden = !compactRail;
     bar.hidden = compactRail;
     if (compactRail || !host || !pane) return;
     // The preview can share content-main with a horizontal or vertical raw pane.
@@ -777,6 +813,7 @@ function readerCreateControls() {
       observer?.disconnect();
       abort.abort();
       if (chip) chip.hidden = true;
+      chipVoice?.remove();
       anchor.remove();
     },
   };

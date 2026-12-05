@@ -1,10 +1,12 @@
 // Each adapter owns exactly one utterance. Its disposer detaches callbacks
 // before stopping the engine, including while waiting for voice discovery.
+import { newReaderVoiceId } from './reader-voice.js';
 import { bridgeDesktopPlatform, bridgeReaderSpeechAdapter } from './bridge.js';
 
 /** @typedef {{sessionId:string, sentenceId:string}} SpeechIdentity */
 /** @typedef {SpeechIdentity & {text:string, rate:number}} ReaderUtterance */
-/** @typedef {(ReaderUtterance & {action:'speak'}) | (SpeechIdentity & {action:'stop'})} ReaderSpeechCommand */
+/** @typedef {(ReaderUtterance & {action:'speak'}) | (SpeechIdentity & {action:'preview', voiceId:string, rate:number})} ReaderSpeechStart */
+/** @typedef {ReaderSpeechStart | (SpeechIdentity & {action:'stop'})} ReaderSpeechCommand */
 /** @typedef {SpeechIdentity & {type:'start'|'end'|'interrupted'|'error',reason?:'no-voice'}} ReaderSpeechEvent */
 /** @typedef {(type:ReaderSpeechEvent['type'], message?:string)=>void} ReaderSpeechNotify */
 /** @typedef {{send:(command:ReaderSpeechCommand)=>void|Promise<boolean>, listen:(callback:(event:ReaderSpeechEvent)=>void)=>()=>void}} ReaderNativeSpeech */
@@ -39,7 +41,7 @@ function readerNativeSpeech() {
   };
 }
 
-/** @param {ReaderNativeSpeech} native @param {ReaderUtterance} item @param {ReaderSpeechNotify} emit */
+/** @param {ReaderNativeSpeech} native @param {ReaderSpeechStart} item @param {ReaderSpeechNotify} emit */
 function readerSpeakNative(native, item, emit) {
   const stop = native.listen((event) => {
     if (
@@ -55,7 +57,7 @@ function readerSpeakNative(native, item, emit) {
     }
   });
   try {
-    Promise.resolve(native.send({ action: 'speak', ...item })).then(
+    Promise.resolve(native.send(item)).then(
       (accepted) => {
         if (accepted === false) {
           const message =
@@ -84,6 +86,24 @@ function readerSpeakNative(native, item, emit) {
       /* The host window may already be closing. */
     }
   };
+}
+
+/** Use a fixed native sample. Preview has its own identity and never joins the reading queue.
+ * @param {string} voiceId @param {number} rate @param {ReaderSpeechNotify} emit */
+export function previewReaderVoice(voiceId, rate, emit) {
+  const native = readerNativeSpeech();
+  if (!native) throw new Error(readerSpeechUnavailable);
+  return readerSpeakNative(
+    native,
+    {
+      action: 'preview',
+      sessionId: newReaderVoiceId(),
+      sentenceId: 'sample',
+      voiceId,
+      rate,
+    },
+    emit
+  );
 }
 
 /** @param {ReaderUtterance} item @param {ReaderSpeechNotify} emit */
@@ -207,7 +227,7 @@ export function speakReaderUtterance(item, notify) {
     );
     try {
       dispose = adapter
-        ? readerSpeakNative(adapter, item, emit)
+        ? readerSpeakNative(adapter, { ...item, action: 'speak' }, emit)
         : readerSpeakWeb(item, emit);
     } catch {
       emit('error', readerSpeechUnavailable);
