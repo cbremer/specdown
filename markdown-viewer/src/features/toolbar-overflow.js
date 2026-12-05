@@ -26,6 +26,8 @@ import {
   readerMenuReadLabel,
   runReaderMenuAction,
 } from './reader-actions.js';
+import { hasReaderVoicePicker } from '../platform/reader-voice.js';
+import { openReadingVoice } from './read-aloud.js';
 import { bookmarkCurrentFile } from './bookmarks.js';
 
 const el = (/** @type {string} */ id) => document.getElementById(id);
@@ -52,6 +54,11 @@ const OVERFLOW_ACTIONS = [
     label: readerMenuReadLabel,
     run: () => runReaderMenuAction('read'),
     isAvailable: readerActionsAvailable,
+  },
+  {
+    label: 'Reading voice…',
+    run: () => openReadingVoice(el('overflow-toggle')),
+    isAvailable: () => hasReaderVoicePicker() && readerActionsAvailable(),
   },
   {
     readerAction: 'explain',

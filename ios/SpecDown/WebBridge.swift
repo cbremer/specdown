@@ -46,6 +46,7 @@ final class WebBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     private var pendingError: String?
     private let diagramExports = NativeDiagramExport()
     private lazy var reader = AppleReaderServices(
+        defaults: defaults,
         speechEvent: { [weak self] event in
             self?.evaluateJavaScript(function: "window.specdownSpeechEvent", arguments: [event], context: "readerSpeech")
         },
@@ -126,6 +127,12 @@ final class WebBridge: NSObject, ObservableObject, WKScriptMessageHandler {
                   let hasSelection = data?["hasSelection"] as? Bool else { return }
             if readerMenuAvailable != available { readerMenuAvailable = available }
             if readerMenuHasSelection != hasSelection { readerMenuHasSelection = hasSelection }
+        case "readerVoice":
+            if let data {
+                reader.voiceSettings(data) { id, result in
+                    evaluateJavaScript(function: "window.specdownVoiceResult", arguments: [id, result], context: "readerVoice")
+                }
+            }
         case "readerSpeech":
             if let command = body["command"] as? [String: Any] { reader.speech(command) }
         case "explainAvailable", "askExplain", "cancelExplain", "askDiagramWalk", "resetDiagramWalk":

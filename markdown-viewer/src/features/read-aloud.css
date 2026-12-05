@@ -94,3 +94,44 @@
     display: none;
   }
 }
+
+#reader-voice-dialog .sd-modal-body {
+  display: grid;
+  gap: var(--space-2);
+}
+#reader-voice-dialog label {
+  font-weight: 600;
+}
+#reader-voice-dialog select {
+  width: 100%;
+  min-height: var(--touch-target);
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  font: inherit;
+}
+#reader-voice-dialog [role='status'] {
+  margin: 0;
+  color: var(--text-secondary);
+}
+#reader-voice-dialog [role='status']:empty {
+  display: none;
+}
+#reader-voice-dialog .sd-button {
+  min-height: var(--touch-target);
+}
+#reader-voice-dialog .reading-voice-use {
+  background: var(--accent-color);
+  color: var(--text-on-accent);
+}
+#reader-voice-dialog button:disabled {
+  opacity: 0.55;
+}
+.sd-rail-header .sd-transport-pill[hidden] {
+  display: none;
+}
+.sd-rail-header .sd-transport-pill {
+  min-height: var(--touch-target);
+}
