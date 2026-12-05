@@ -171,9 +171,3 @@
 #reader-voice-dialog button:disabled {
   opacity: 0.55;
 }
-.sd-rail-header .sd-transport-pill[hidden] {
-  display: none;
-}
-.sd-rail-header .sd-transport-pill {
-  min-height: var(--touch-target);
-}

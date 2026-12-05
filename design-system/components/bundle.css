@@ -3546,5 +3546,3 @@ pre.scope-mark {
 #reader-voice-dialog .sd-button { min-height: var(--touch-target); }
 #reader-voice-dialog .reading-voice-use { background: var(--accent-color); color: var(--text-on-accent); }
 #reader-voice-dialog button:disabled { opacity: 0.55; }
-.sd-rail-header .sd-transport-pill[hidden] { display: none; }
-.sd-rail-header .sd-transport-pill { min-height: var(--touch-target); }

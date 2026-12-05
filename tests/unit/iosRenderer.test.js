@@ -42,14 +42,29 @@ describe('iOS renderer integration', () => {
     expect(fileInput.click).not.toHaveBeenCalled();
   });
 
-  it.each(['ios-welcome-settings-button', 'ios-settings-button'])('opens Settings and the native icon picker from %s', (id) => {
-    document.getElementById(id).click();
+  it('opens app-wide Settings from the header menu before a document is open', () => {
+    const menu = document.getElementById('header-more-menu');
+    const toggle = document.getElementById('header-more-toggle');
+    const entry = document.getElementById('ios-app-settings-menu-item');
+    expect(state.tabs).toHaveLength(0);
+    expect(entry.hidden).toBe(false);
+    expect(entry.previousElementSibling.id).toBe('ios-image-folder-button');
+    expect(entry.nextElementSibling.id).toBe('about-button');
+    expect(entry.closest('#header-more-menu')).toBe(menu);
+    expect(document.querySelector('#ios-welcome-settings-button, #ios-settings-button')).toBeNull();
+    toggle.click();
+    expect(menu.hidden).toBe(false);
+    entry.click();
+    expect(menu.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
     const settings = document.querySelector('#ios-settings-dialog');
     expect(settings.querySelector('h2').textContent).toBe('Settings');
     const icon = [...settings.querySelectorAll('button')].find((item) => item.textContent === 'App Icon');
     icon.click();
     expect(window.webkit.messageHandlers.specdown.postMessage).toHaveBeenCalledWith({ action: 'showAppIconPicker' });
     expect(settings.isConnected).toBe(true);
+    settings.querySelector('button[aria-label="Close"]').click();
+    expect(document.activeElement).toBe(toggle);
   });
 
   it('shows bundled sample actions on iOS', () => {

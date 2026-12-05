@@ -40,7 +40,6 @@ final class WebBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     private var readinessGeneration = 0
     private var pendingTheme: String?
     private var pendingLayoutMode: String?
-    private var pendingSettings = false
     private var appliedLayoutMode: String?
     private let documentDeliveries = DocumentDeliveryQueue()
     private var pendingFile: PendingFile?
@@ -215,18 +214,6 @@ final class WebBridge: NSObject, ObservableObject, WKScriptMessageHandler {
 
     // MARK: - Swift → JS
 
-    func openSettingsFromSidebar() {
-        viewerPresentationRequest &+= 1
-        pendingSettings = true
-        presentPendingSettings()
-    }
-
-    private func presentPendingSettings() {
-        guard pageLoaded, pendingSettings else { return }
-        pendingSettings = false
-        evaluateJavaScript(function: "window.specdownOpenSettings", arguments: [], context: "openSettings")
-    }
-
     func performReaderAction(_ action: String) {
         guard readerMenuAvailable, action == "read" || action == "explain" else { return }
         evaluateJavaScript(function: "window.specdownReaderAction", arguments: [action], context: "readerMenu")
@@ -243,7 +230,7 @@ final class WebBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     private func waitForRendererBridge(generation: Int, attempt: Int) {
         guard generation == readinessGeneration, !pageLoaded, let webView else { return }
         let check = """
-            ['setTheme', 'setIOSLayoutMode', 'loadFileContent', 'specdownLoadNativeDocument', 'specdownShowError', 'specdownOpenSettings']
+            ['setTheme', 'setIOSLayoutMode', 'loadFileContent', 'specdownLoadNativeDocument', 'specdownShowError']
               .every(function (name) { return typeof window[name] === 'function'; })
             """
         webView.evaluateJavaScript(check) { [weak self] result, _ in
@@ -285,7 +272,6 @@ final class WebBridge: NSObject, ObservableObject, WKScriptMessageHandler {
             pendingURLInputRect = nil
             presentURLInput(from: source, sourceRect: rect)
         }
-        presentPendingSettings()
     }
 
     func pageWillLoad() {

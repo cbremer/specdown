@@ -56,7 +56,7 @@ export function openIOSSettings(opener = null) {
   }
   voice.addEventListener('click', () => {
     scrim.hidden = true;
-    openReadingVoice(null, () => {
+    openReadingVoice(() => {
       scrim.hidden = false;
       void refreshVoice();
       if (!document.hidden) voice.focus({ preventScroll: true });
