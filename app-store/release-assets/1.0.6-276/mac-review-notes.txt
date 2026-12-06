@@ -7,3 +7,5 @@ With Apple Intelligence available, choose Explain and select “1. Flowchart —
 To try the diagram walkthrough, close Explain and select the “Cache hit?” node in the first flowchart. In the fullscreen diagram, use “Ask about this path” to ask “Where does the no branch go?” The diagram shows the connection to PostgreSQL. Read Aloud works with installed system voices even when Apple Intelligence is unavailable.
 
 On macOS, open the document toolbar’s More actions menu for Read from here and Explain. For generated answers, use macOS 26 or later on Apple silicon with Apple Intelligence enabled and the system model downloaded.
+
+Explain checks whether Apple’s on-device model is available. SpecDown has no separate mainland China restriction. Read Aloud speaks existing text with an installed system voice. Readers can copy an answer locally. SpecDown has no public feed or user-to-user messaging.

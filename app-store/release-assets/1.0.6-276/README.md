@@ -18,9 +18,10 @@ The [medium iPhone screenshot](screenshots/iphone-medium/09-read-aloud.png) show
 
 The image replaces slot 09 in the English (U.S.) 6.1/6.3-inch gallery. The [previous slot 09](../1.0.6-263/screenshots/iphone-medium/09-read-aloud.png) is available for rollback. Run `python3 compose.py` with Pillow and Chrome to rebuild the 1179 × 2556 PNG from the native frame.
 
-## Before public release
+## App Review submission
 
-- Confirm that the mainland China declarations describe the production features. Explain and the diagram walkthrough use Apple’s on-device Foundation Models. Availability follows the system model check. Read Aloud uses installed speech voices. Use the [prepared question for Apple](china-review-question.txt) to confirm that regional behavior or verify an explicit regional restriction before relying on a declaration that excludes generative AI. [Apple's mainland China requirements](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/).
-- Complete the current age-rating questionnaire, including Shared Location and Dating and Relationships. SpecDown offers neither feature. [App Store Connect release notes](https://developer.apple.com/help/app-store-connect/release-notes/).
-- Confirm device acceptance, the intended release timing, the selected builds and the gallery before submitting for review. The two Apple versions initially had automatic release after approval selected.
-- The direct desktop candidates are staged as [workflow artifacts](https://github.com/cbremer/specdown/actions/runs/47599883300). Promoting version 0.0.236 to the direct download channel requires the repository’s reviewed version tag and protected signing and publication workflow.
+On December 5, 2026, Apple received the [iPhone and iPad submission](https://appstoreconnect.apple.com/apps/6822086808/distribution/reviewsubmissions/details/cdb5ae0f-588b-4831-8d2f-ce5d430b90b3) and the [Mac submission](https://appstoreconnect.apple.com/apps/6822086808/distribution/reviewsubmissions/details/485dacf8-14a4-4d74-be65-11f6f65bcf1e). Both receipts showed **Waiting for Review** for version 1.0.6 (276). Both versions use automatic release after approval. The English (U.S.) medium iPhone gallery had nine screenshots, ending with Read Aloud.
+
+App Store Connect saved No for both Shared Location and Dating and Relationships. The displayed global age rating was 4+. The review notes describe the system model availability check, installed speech voices and local copying of answers. The existing mainland China declarations stayed in effect. The [prepared question for Apple](china-review-question.txt) records the remaining regional interpretation. [Apple's mainland China requirements](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/).
+
+The direct desktop candidates are staged as [workflow artifacts](https://github.com/cbremer/specdown/actions/runs/47599883300). Promoting version 0.0.236 to the direct download channel requires the repository’s reviewed version tag and protected signing and publication workflow.
