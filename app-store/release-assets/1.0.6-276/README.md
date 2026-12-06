@@ -8,7 +8,7 @@ The Apple production candidate for iPhone, iPad and Mac uses source revision `2b
 | --- | --- | --- |
 | What’s New | [iOS text](ios-whats-new.txt) | [Mac text](mac-whats-new.txt) |
 | App Review notes | [iOS instructions](ios-review-notes.txt) | [Mac instructions](mac-review-notes.txt) |
-| Closing paragraph of the description | [Shared text](description-addition.txt) | [Shared text](description-addition.txt) |
+| Full description | [iOS text](ios-description.txt) | [Mac text](mac-description.txt) |
 
 The [privacy policy addition](privacy-policy-addition.txt) describes the local voice preference and on-device Explain behavior. It is prepared for the public policy update when the release goes live.
 
