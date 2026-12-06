@@ -19,10 +19,10 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     env:
-      APP_REVISION: 5cfe6e9d5969a78d6e56968cb7dca723b8668fd1
+      APP_REVISION: 2b69de5fa0419ab647bca7624ea67fd231e3ce35
       RELEASE_VERSION: 0.0.236
       CHANNEL: beta
-      BUILD_NUMBER: "274"
+      BUILD_NUMBER: "275"
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -50,8 +50,8 @@ jobs:
           node scripts/sync-version.js
           npm run build
           options=(--x64 --publish never --config electron-builder.beta.js --config.directories.output=out)
-          options+=('--config.nsis.artifactName=SpecDown-Desktop-Beta-Setup-${version}-274-${arch}.${ext}')
-          options+=('--config.linux.artifactName=SpecDown-Desktop-Beta-${version}-274-${arch}.${ext}')
+          options+=('--config.nsis.artifactName=SpecDown-Desktop-Beta-Setup-${version}-275-${arch}.${ext}')
+          options+=('--config.linux.artifactName=SpecDown-Desktop-Beta-${version}-275-${arch}.${ext}')
           if [[ "$RUNNER_OS" == Windows ]]; then
             npx --no-install electron-builder --win nsis "${options[@]}"
           else

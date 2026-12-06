@@ -39,7 +39,38 @@ async function until(check, label) {
   throw new Error('Timed out waiting for ' + label);
 }
 
-async function testReadingVoice(evaluate, expected) {
+// Observe the test runner's isolated PulseAudio sink, which is the default output
+// for this installed application. Its monitor is quiet between utterances.
+function linuxAudioMonitor() {
+  if (process.platform !== 'linux') return null;
+  const child = spawn(
+    'parec',
+    [
+      '--device=specdown_test.monitor',
+      '--raw',
+      '--format=s16le',
+      '--rate=16000',
+      '--channels=1',
+      '--latency-msec=30',
+    ],
+    { stdio: ['ignore', 'pipe', 'inherit'] }
+  );
+  let audibleChunks = 0;
+  child.stdout.on('data', (chunk) => {
+    for (let offset = 0; offset + 1 < chunk.length; offset += 2) {
+      if (Math.abs(chunk.readInt16LE(offset)) > 256) {
+        audibleChunks++;
+        break;
+      }
+    }
+  });
+  return {
+    chunks: () => audibleChunks,
+    stop: () => child.kill(),
+  };
+}
+
+async function testReadingVoice(evaluate, expected, monitor) {
   await evaluate(`(() => {
     window.candidateSpeechEvents = [];
     window.specdown.onReaderSpeechEvent(({type, sessionId, sentenceId}) => {
@@ -93,6 +124,7 @@ async function testReadingVoice(evaluate, expected) {
   );
   const voice = expected ?? english[english.length - 1] ?? native[0];
   const select = JSON.stringify(voice.id);
+  const previewStart = monitor?.chunks();
   await evaluate(`(() => {
     const menu = document.getElementById('reading-voice-choice');
     menu.value = ${select};
@@ -102,6 +134,11 @@ async function testReadingVoice(evaluate, expected) {
     preview.click();
   })()`);
   const preview = await terminalSpeechEvent(evaluate, 'sample');
+  if (monitor)
+    await until(
+      () => monitor.chunks() > previewStart,
+      'audio from the packaged preview'
+    );
   const endpoint =
     preview === 'error' ? checkWindowsEndpoint(voice.id) : 'ready';
   assert(
@@ -123,10 +160,16 @@ async function testReadingVoice(evaluate, expected) {
   await evaluate(
     "document.querySelector('#ios-settings-dialog .sd-modal-close').click()"
   );
+  const narrationStart = monitor?.chunks();
   await evaluate(
     "window.candidateSpeechEvents.length = 0; document.getElementById('overflow-toggle').click(); document.querySelector('[data-reader-action=read]').click()"
   );
   const narration = await terminalSpeechEvent(evaluate);
+  if (monitor)
+    await until(
+      () => monitor.chunks() > narrationStart,
+      'audio from the packaged document reader'
+    );
   assert(
     narration === 'end' || endpoint !== 'ready',
     'Read Aloud must finish its sentence with the chosen voice'
@@ -138,6 +181,7 @@ async function testReadingVoice(evaluate, expected) {
     id: voice.id,
     name: voice.name,
     nativeVoices: native.length,
+    verifiedPreviewAndNarrationPCM: !!monitor,
     preview,
     narration,
     endpoint,
@@ -191,7 +235,7 @@ function checkWindowsEndpoint(voiceId) {
   ).trim();
 }
 
-async function checkViewer(port, previousVoice) {
+async function checkViewer(port, previousVoice, monitor) {
   const url = await until(async () => {
     const response = await fetch(
       'http://127.0.0.1:' + port + '/json/list'
@@ -253,7 +297,11 @@ async function checkViewer(port, previousVoice) {
         ),
       'the source document'
     );
-    const readingVoice = await testReadingVoice(evaluate, previousVoice);
+    const readingVoice = await testReadingVoice(
+      evaluate,
+      previousVoice,
+      monitor
+    );
     await evaluate(
       "document.getElementById('overflow-toggle').click(); document.querySelector('[data-reader-action=explain]').click()"
     );
@@ -340,12 +388,14 @@ async function main() {
       '--user-data-dir=' + profile,
     ];
     if (process.platform === 'linux') args.push('--no-sandbox');
+    const monitor = linuxAudioMonitor();
     const app = spawn(executable, args, {
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     try {
-      return await checkViewer(port, previousVoice);
+      return await checkViewer(port, previousVoice, monitor);
     } finally {
+      monitor?.stop();
       if (app.exitCode === null && app.signalCode === null) {
         const exited = once(app, 'exit');
         app.kill();
