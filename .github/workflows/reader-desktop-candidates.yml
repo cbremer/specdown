@@ -79,6 +79,7 @@ jobs:
           pactl load-module module-null-sink sink_name=specdown_test
           pactl set-default-sink specdown_test
           espeak-ng --voices=en
+          node -e 'require("./app/desktop/portable-speech").createPortableSpeech(()=>{}).listVoices().then(v=>{console.log("Host adapter voice count",v.length);if(!v.length) process.exitCode=1;})'
       - name: Extract and test the Linux Beta
         if: runner.os == 'Linux'
         shell: bash

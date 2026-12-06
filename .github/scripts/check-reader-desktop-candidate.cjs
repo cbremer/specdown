@@ -52,15 +52,30 @@ async function testReadingVoice(evaluate, expected) {
     entry.click();
     document.querySelector('button[aria-label="Reading Voice"]').click();
   })()`);
-  const choices = await until(
-    () =>
-      evaluate(`(() => {
+  const catalog = () =>
+    until(
+      () =>
+        evaluate(`(() => {
     const menu = document.getElementById('reading-voice-choice');
     if (!menu || menu.disabled) return null;
     return {selected:menu.value, voices:Array.from(menu.options, o=>({id:o.value, name:o.textContent}))};
   })()`),
-    'installed voice catalog'
-  );
+      'installed voice catalog'
+    );
+  let choices;
+  try {
+    choices = await catalog();
+  } catch (error) {
+    const details = await evaluate(`(async()=>{
+      const menu=document.getElementById('reading-voice-choice');
+      let host; try {const v=await window.specdown.listReaderVoices();host={count:v?.length,first:v?.[0]};} catch(error){host=String(error)}
+      return {host, status:document.querySelector('#reader-voice-dialog [role=status]')?.textContent,
+        dialogs:Array.from(document.querySelectorAll('[role=dialog]'),d=>({id:d.id, hidden:d.hidden})), pickerExists:!!menu,
+        options:menu?.options.length, languages:navigator.languages, language:navigator.language,
+        webVoices:window.speechSynthesis?.getVoices().length, selected:window.specdown.getReadingVoice()};
+    })()`);
+    throw Error(error.message + ' ' + JSON.stringify(details));
+  }
   assert.equal(
     choices.selected,
     expected?.id ?? '',
@@ -213,7 +228,7 @@ async function checkViewer(port, previousVoice) {
         JSON.stringify({
           id: request,
           method: 'Runtime.evaluate',
-          params: { expression, returnByValue: true },
+          params: { expression, returnByValue: true, awaitPromise: true },
         })
       );
     });
