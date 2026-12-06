@@ -33,9 +33,11 @@ if (isBundledViewerPage()) ipcRenderer.on('session-save-ready', (_event, info) =
 // Per-load workspace commands cannot survive a renderer reload or act on a
 // newer window. The token stays in the isolated preload, alongside sessionSaveToken.
 let workspacePageToken = null;
+let readingVoiceId = '';
 let readerMenuState = null;
 if (isBundledViewerPage()) ipcRenderer.on('workspace-ready', (_event, info) => {
   workspacePageToken = typeof info?.token === 'string' && info.token.length === 36 ? info.token : null;
+  readingVoiceId = typeof info?.readingVoiceId === 'string' ? info.readingVoiceId : '';
   if (workspacePageToken && readerMenuState) {
     ipcRenderer.send('reader-menu-state', ...readerMenuState, workspacePageToken);
   }
@@ -65,6 +67,13 @@ if (isBundledViewerPage()) contextBridge.exposeInMainWorld('specdown', {
     });
   },
 
+  listReaderVoices: () => ipcRenderer.invoke('list-reader-voices', workspacePageToken),
+  getReadingVoice: () => readingVoiceId,
+  setReadingVoice: async (id) => {
+    const saved = await ipcRenderer.invoke('set-reading-voice', id, workspacePageToken);
+    if (saved === true) readingVoiceId = id;
+    return saved === true;
+  },
   readerSpeech: (command) => ipcRenderer.invoke('reader-speech', command, workspacePageToken),
   onReaderSpeechEvent: (callback) => {
     const listener = (_event, info) => callback(info);
@@ -83,6 +92,8 @@ if (isBundledViewerPage()) contextBridge.exposeInMainWorld('specdown', {
   onEditorClose: (callback) => ipcRenderer.on('editor-close-request', () => callback()),
   closeEditorWindow: () => ipcRenderer.send('editor-close-approved'),
   readBookmarkedFile: (filePath) => ipcRenderer.invoke('read-bookmarked-file', filePath),
+
+  openAppIconPicker: () => ipcRenderer.send('open-app-icon-picker', workspacePageToken),
 
   // Called by the renderer to open the native file dialog
   requestFileOpen: () => {

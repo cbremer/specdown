@@ -162,6 +162,7 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
   let activeSpeech;
   let inquiry;
   let availability;
+  let voiceCatalog;
   let disposed = false;
 
   function settle(request, result, error) {
@@ -169,6 +170,7 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
     clearTimeout(request.timer);
     if (request === inquiry) inquiry = null;
     if (request === availability) availability = null;
+    if (request === voiceCatalog) voiceCatalog = null;
     if (error) request.reject(new Error(error));
     else request.resolve(result);
   }
@@ -183,6 +185,7 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
       if (!disposed) emit({ ...last, type: 'error' });
     }
     settle(availability, unavailable());
+    settle(voiceCatalog, null, 'The local Mac voices are unavailable.');
     settle(inquiry, null, 'The local Mac reader is unavailable.');
   }
 
@@ -211,6 +214,34 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
         available: result.available === true,
         ...(boundedText(result.reason, 500) ? { reason: result.reason } : {}),
       });
+    } else if (message.requestId === voiceCatalog?.id) {
+      const voices = result.voices;
+      const valid =
+        Array.isArray(voices) &&
+        voices.every(
+          (voice) =>
+            boundedText(voice?.id, 512) &&
+            voice.id.length > 0 &&
+            boundedText(voice.name, 256) &&
+            boundedText(voice.language, 128) &&
+            ['default', 'enhanced', 'premium'].includes(voice.quality)
+        );
+      if (valid)
+        settle(
+          voiceCatalog,
+          voices.map(({ id, name, language, quality }) => ({
+            id,
+            name,
+            language,
+            quality,
+          }))
+        );
+      else
+        settle(
+          voiceCatalog,
+          null,
+          'The local Mac voice list could not be read.'
+        );
     } else if (message.requestId === inquiry?.id) {
       if (boundedText(result.error, 500) && result.error)
         settle(inquiry, null, result.error);
@@ -323,9 +354,11 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
     }
     const rate = input.rate ?? 1;
     if (
-      input.action !== 'speak' ||
-      !boundedText(input.text, 500) ||
-      !input.text.trim() ||
+      !['speak', 'preview'].includes(input.action) ||
+      (input.action === 'speak' &&
+        (!boundedText(input.text, 500) || !input.text.trim())) ||
+      ((input.action === 'preview' || input.voiceId !== undefined) &&
+        !boundedText(input.voiceId, 512)) ||
       !Number.isFinite(rate) ||
       rate < 0.75 ||
       rate > 2
@@ -333,7 +366,13 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
       return false;
     activeSpeech = ids;
     try {
-      write('speech', { action: 'speak', ...ids, text: input.text, rate });
+      write('speech', {
+        action: input.action,
+        ...ids,
+        rate,
+        ...(input.action === 'speak' ? { text: input.text } : {}),
+        ...(input.voiceId !== undefined ? { voiceId: input.voiceId } : {}),
+      });
       return true;
     } catch {
       closeHelper();
@@ -355,6 +394,7 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
       pending.anchors = new Set(data.graph.nodes.map((n) => n.id));
     }
     if (action === 'explainAvailable') availability = pending;
+    else if (action === 'listVoices') voiceCatalog = pending;
     else inquiry = pending;
     pending.timer = setTimeout(
       () => {
@@ -365,9 +405,11 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
           } catch {
             closeHelper();
           }
+        } else if (pending === voiceCatalog) {
+          settle(pending, null, 'The local Mac voice list timed out.');
         } else settle(pending, unavailable());
       },
-      action === 'explainAvailable' ? 10000 : 120000
+      pending === inquiry ? 120000 : 10000
     );
     try {
       write(action, { ...data, requestId: id });
@@ -379,6 +421,7 @@ function createMacReader(executable, emit, spawnHelper = spawn) {
 
   return {
     speech,
+    listVoices: () => voiceCatalog?.promise || request('listVoices', {}),
     explainAvailable: () =>
       availability?.promise || request('explainAvailable', {}),
     askExplain(input) {

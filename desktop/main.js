@@ -146,6 +146,17 @@ function readerFor(event, pageToken) {
   return reader;
 }
 
+handleTrustedIpc('list-reader-voices', (event, token) => {
+  const reader = readerFor(event, token);
+  if (!reader) throw new Error('Reading voices are unavailable.');
+  return reader.listVoices();
+});
+handleTrustedIpc('set-reading-voice', (event, id, token) => {
+  if (!isCurrentViewerRequest(event, { pageToken: token }) ||
+      typeof id !== 'string' || id.length > 1024 ||
+      (id !== '' && !/^(native|web):.+$/u.test(id))) return false;
+  return store?.set('readingVoiceId', id) === true;
+});
 handleTrustedIpc('reader-speech', (event, command, token) =>
   readerFor(event, token)?.speech(command) ?? false);
 handleTrustedIpc('explain-available', (event, token) =>
@@ -216,6 +227,11 @@ const appIconController = createAppIconController({
     logError('Unable to change app icon', error);
     dialog.showMessageBox({ type: 'error', message: 'Unable to change app icon', detail: error.message });
   },
+});
+onTrustedIpc('open-app-icon-picker', (event, pageToken) => {
+  if (!isCurrentViewerRequest(event, { pageToken })) return;
+  const [icons] = appIconController.menu();
+  if (icons) Menu.buildFromTemplate(icons.submenu).popup({ window: mainWindow });
 });
 // electron-updater instance (set in packaged builds only) + a flag marking a
 // user-initiated "Check for Updates…" so its result is surfaced (a silent
@@ -663,7 +679,10 @@ function createWindow() {
     successfulLoad = null;
     restored = true;
     viewerReadyWindow = appWindow;
-    windowWebContents.mainFrame.send('workspace-ready', { token: workspacePageToken });
+    windowWebContents.mainFrame.send('workspace-ready', {
+      token: workspacePageToken,
+      readingVoiceId: store?.get('readingVoiceId', '') || '',
+    });
     // Seed retained entries and a per-load save nonce before any renderer can
     // synchronously persist a cold Finder open. Displayed open order is unchanged.
     const restoredEntries = openRecovery.beginRestore();

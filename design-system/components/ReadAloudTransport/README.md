@@ -22,7 +22,7 @@ Left to right: Pause/Resume (primary, `accent-color`), Stop, divider, a label (t
 | Walkthrough       | "Walkthrough · <diagram>" | "Step 5 of 6"                 | rate                          |
 | No voice          | toast, not the bar: "Read aloud needs a voice. Add one in System Settings → Accessibility → Spoken Content." | | |
 
-- On iPhone and iPad, playback uses the app-wide voice from **Settings → Reading Voice**. Choose an installed voice or **Automatic** there. Automatic explains that iOS can substitute another voice in the same language when the reading voice is Siri.
+- On Mac, Windows, Linux, iPhone and iPad, playback uses the app-wide voice from **⋮ → Settings → Reading Voice**. Choose an installed voice or **Automatic** there. On Apple platforms the Automatic description explains why it can sound different from Siri. The playback bar has no document-specific voice setting.
 - **Preview** plays a short sample and becomes **Stop preview**. **Use voice** saves the choice on this device. Closing discards the choice. If the reader was playing when opened, it resumes at the current sentence. If it was paused or idle, it stays that way.
 - Rate pill cycles 0.75×, 1×, 1.25×, 1.5×, 2×, or opens a small menu on long press or right-click.
 - Shortcuts: ⌥⌘R starts or toggles (Ctrl+Alt+R on Windows and Linux). Escape while focus is in the bar stops playback.

@@ -1,11 +1,19 @@
 // Each adapter owns exactly one utterance. Its disposer detaches callbacks
 // before stopping the engine, including while waiting for voice discovery.
-import { newReaderVoiceId } from './reader-voice.js';
-import { bridgeDesktopPlatform, bridgeReaderSpeechAdapter } from './bridge.js';
+import {
+  newReaderVoiceId,
+  readerUsesPortableSpeech,
+  readerWebVoiceId,
+} from './reader-voice.js';
+import {
+  bridgeDesktopPlatform,
+  bridgeReaderSpeechAdapter,
+  bridgeReaderVoiceSettings,
+} from './bridge.js';
 
 /** @typedef {{sessionId:string, sentenceId:string}} SpeechIdentity */
 /** @typedef {SpeechIdentity & {text:string, rate:number}} ReaderUtterance */
-/** @typedef {(ReaderUtterance & {action:'speak'}) | (SpeechIdentity & {action:'preview', voiceId:string, rate:number})} ReaderSpeechStart */
+/** @typedef {(ReaderUtterance & {action:'speak', voiceId?:string}) | (SpeechIdentity & {action:'preview', voiceId:string, rate:number})} ReaderSpeechStart */
 /** @typedef {ReaderSpeechStart | (SpeechIdentity & {action:'stop'})} ReaderSpeechCommand */
 /** @typedef {SpeechIdentity & {type:'start'|'end'|'interrupted'|'error',reason?:'no-voice'}} ReaderSpeechEvent */
 /** @typedef {(type:ReaderSpeechEvent['type'], message?:string)=>void} ReaderSpeechNotify */
@@ -88,26 +96,25 @@ function readerSpeakNative(native, item, emit) {
   };
 }
 
-/** Use a fixed native sample. Preview has its own identity and never joins the reading queue.
+/** Preview has its own identity and never joins the reading queue.
  * @param {string} voiceId @param {number} rate @param {ReaderSpeechNotify} emit */
 export function previewReaderVoice(voiceId, rate, emit) {
-  const native = readerNativeSpeech();
-  if (!native) throw new Error(readerSpeechUnavailable);
-  return readerSpeakNative(
-    native,
+  return playReaderVoice(
     {
-      action: 'preview',
       sessionId: newReaderVoiceId(),
       sentenceId: 'sample',
-      voiceId,
+      text: 'This is how your document will sound in Read Aloud.',
       rate,
     },
-    emit
+    emit,
+    voiceId,
+    true
   );
 }
 
-/** @param {ReaderUtterance} item @param {ReaderSpeechNotify} emit */
-function readerSpeakWeb(item, emit) {
+/** @param {ReaderUtterance} item @param {ReaderSpeechNotify} emit
+ * @param {string} voiceId @param {boolean} preview */
+function readerSpeakWeb(item, emit, voiceId, preview) {
   const synth = window.speechSynthesis;
   if (!synth || !window.SpeechSynthesisUtterance) {
     emit('error', readerMissingVoiceMessage());
@@ -128,7 +135,12 @@ function readerSpeakWeb(item, emit) {
       const lang = (
         document.documentElement.lang || navigator.language
       ).toLowerCase();
+      const selected = voiceId
+        ? local.find((v) => readerWebVoiceId(v) === voiceId)
+        : undefined;
+      if (voiceId && !selected && preview) return;
       const voice =
+        selected ||
         local.find((v) => v.lang.toLowerCase() === lang) ||
         local.find(
           (v) => v.lang.toLowerCase().split('-')[0] === lang.split('-')[0]
@@ -173,6 +185,7 @@ function readerSpeakWeb(item, emit) {
 }
 
 let readerNativeFallbackSession = '';
+let readerNativeFallbackVoice = '';
 
 /**
  * Use native speech on Apple shells. Desktop Windows/Linux can use their
@@ -182,9 +195,35 @@ let readerNativeFallbackSession = '';
  * @returns {()=>void}
  */
 export function speakReaderUtterance(item, notify) {
+  const preferred = window.iosNative
+    ? ''
+    : bridgeReaderVoiceSettings()?.get() || '';
+  return playReaderVoice(item, notify, preferred, false);
+}
+
+/** @param {ReaderUtterance} item @param {ReaderSpeechNotify} notify
+ * @param {string} voiceId @param {boolean} preview */
+function playReaderVoice(item, notify, voiceId, preview) {
   const native = readerNativeSpeech();
-  const platform = bridgeDesktopPlatform();
-  const webFirst = platform === 'win32' || platform === 'linux';
+  const webFirst = readerUsesPortableSpeech() && !voiceId.startsWith('native:');
+  let nativeVoiceId = '';
+  if (window.iosNative) nativeVoiceId = voiceId;
+  else if (voiceId.startsWith('native:'))
+    nativeVoiceId = voiceId.slice('native:'.length);
+  /** @type {ReaderSpeechStart} */
+  const nativeCommand = preview
+    ? {
+        action: 'preview',
+        sessionId: item.sessionId,
+        sentenceId: item.sentenceId,
+        rate: item.rate,
+        voiceId: nativeVoiceId,
+      }
+    : {
+        ...item,
+        action: 'speak',
+        ...(nativeVoiceId ? { voiceId: nativeVoiceId } : {}),
+      };
   let attempt = 0;
   let watchdog = 0;
   let dispose = () => {};
@@ -210,13 +249,23 @@ export function speakReaderUtterance(item, notify) {
           duration
         );
       }
-      if (type === 'error' && !started && !adapter && native && webFirst) {
+      const useFallback =
+        !voiceId || (!preview && message === readerMissingVoiceMessage());
+      if (
+        type === 'error' &&
+        !started &&
+        !adapter &&
+        native &&
+        webFirst &&
+        useFallback
+      ) {
         // A synchronous engine rejection can precede registration of dispose.
         queueMicrotask(() => {
           if (attempt !== id) return;
           attempt++;
           dispose();
           readerNativeFallbackSession = item.sessionId;
+          readerNativeFallbackVoice = voiceId;
           start(native);
         });
       } else notify(type, message);
@@ -227,14 +276,18 @@ export function speakReaderUtterance(item, notify) {
     );
     try {
       dispose = adapter
-        ? readerSpeakNative(adapter, { ...item, action: 'speak' }, emit)
-        : readerSpeakWeb(item, emit);
+        ? readerSpeakNative(adapter, nativeCommand, emit)
+        : readerSpeakWeb(item, emit, voiceId, preview);
     } catch {
       emit('error', readerSpeechUnavailable);
     }
   }
   start(
-    !webFirst || readerNativeFallbackSession === item.sessionId ? native : null
+    !webFirst ||
+      (readerNativeFallbackSession === item.sessionId &&
+        readerNativeFallbackVoice === voiceId)
+      ? native
+      : null
   );
   return () => {
     attempt++;

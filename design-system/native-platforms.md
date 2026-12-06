@@ -35,4 +35,8 @@ On iPad, the document toolbar and tab identify the active file. With the sidebar
 
 Open (Open from URL…, Open File) · Samples (Open Sample, Open Diagram Showcase) · Recent Files (name + location caption in `.secondary`; empty state "Open a file to remember it here.").
 
+## App settings
+
+Desktop editions put **Settings** in the top-right **⋮** app menu above **About SpecDown**. It is available before opening a document. **App Icon** opens the existing native Dock or window icon choices. **Reading Voice** lists installed voices for preview and saves a single choice for the app on that computer.
+
 On iPhone and iPad, the top-right **⋮** app menu contains **Settings** between **Allow Local Images…** and **About SpecDown**. It is available on the welcome screen and in the reader. **App Icon** opens the native icon chooser. **Reading Voice** is the single place to choose, preview, or reset the voice used by every document on the device.

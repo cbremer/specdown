@@ -14,6 +14,13 @@ describe('Desktop renderer integration', () => {
     window.specdown = {
       isDesktop: true,
       requestFileOpen: jest.fn(),
+      openAppIconPicker: jest.fn(),
+      platform: 'darwin',
+      listReaderVoices: jest.fn(async () => [
+        { id: 'voice-a', name: 'Aaron', language: 'en-US', quality: 'default' },
+      ]),
+      getReadingVoice: jest.fn(() => 'native:voice-a'),
+      setReadingVoice: jest.fn(async () => true),
       watchFile: jest.fn(),
       unwatchFile: jest.fn(),
       onFileOpened: jest.fn(),
@@ -36,6 +43,27 @@ describe('Desktop renderer integration', () => {
 
   afterEach(() => {
     delete window.specdown;
+  });
+
+  it('opens app-wide voice and icon settings from the welcome screen app menu', async () => {
+    const toggle = document.getElementById('header-more-toggle');
+    const entry = document.getElementById('ios-app-settings-menu-item');
+    expect(entry.hidden).toBe(false);
+    expect(entry.nextElementSibling.id).toBe('about-button');
+    toggle.click();
+    entry.click();
+    const settings = document.getElementById('ios-settings-dialog');
+    const row = settings.querySelector('[aria-label="Reading Voice"]');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(row.textContent).toContain('Aaron');
+    const icon = [...settings.querySelectorAll('button')].find((button) => button.textContent === 'App Icon');
+    icon.click();
+    expect(window.specdown.openAppIconPicker).toHaveBeenCalledTimes(1);
+    row.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const picker = document.getElementById('reading-voice-choice');
+    expect(picker.selectedOptions[0].textContent).toBe('Aaron');
+    expect(document.getElementById('reading-voice-automatic-help').textContent).not.toContain('iOS');
   });
 
   it('uses native dialog on desktop when clicking Browse', () => {

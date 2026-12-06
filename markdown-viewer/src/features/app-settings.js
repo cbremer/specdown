@@ -6,9 +6,25 @@ import {
   requestReaderVoices,
 } from '../platform/reader-voice.js';
 import { openReadingVoice } from './read-aloud.js';
+import { bridgeOpenAppIconPicker } from '../platform/bridge.js';
 
-/** @param {HTMLElement | null} [opener] */
-export function openIOSSettings(opener = null) {
+export function setupAppSettingsMenu() {
+  const entry = document.getElementById('ios-app-settings-menu-item');
+  const menu = document.getElementById('header-more-menu');
+  const toggle = document.getElementById('header-more-toggle');
+  if (!hasReaderVoicePicker() || !entry || !menu || !toggle) return;
+  entry.hidden = false;
+  toggle.setAttribute('aria-label', 'App menu');
+  entry.addEventListener('click', (event) => {
+    event.stopPropagation();
+    menu.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    openAppSettings(toggle);
+  });
+}
+
+/** @param {HTMLElement} opener */
+function openAppSettings(opener) {
   if (
     !hasReaderVoicePicker() ||
     document.querySelector('#ios-settings-dialog, #reader-voice-dialog')
@@ -34,7 +50,9 @@ export function openIOSSettings(opener = null) {
     row.setAttribute('aria-haspopup', 'dialog');
   }
   icon.textContent = 'App Icon';
-  icon.addEventListener('click', requestAppIconPickerIfAvailable);
+  icon.addEventListener('click', () => {
+    if (!requestAppIconPickerIfAvailable()) bridgeOpenAppIconPicker();
+  });
   voice.textContent = 'Reading Voice';
   const current = document.createElement('span');
   current.className = 'ios-settings-value';

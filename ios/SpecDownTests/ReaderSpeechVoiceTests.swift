@@ -29,6 +29,12 @@ final class ReaderSpeechVoiceTests: XCTestCase {
         let utterance = try XCTUnwrap(restored.utterance(for: document, installed: installed))
         XCTAssertEqual(utterance.voice?.identifier, first.identifier)
         XCTAssertEqual(utterance.speechString, "The document sentence.")
+        let overridden = try XCTUnwrap(restored.utterance(for: document, installed: installed, voiceOverride: second.identifier))
+        XCTAssertEqual(overridden.voice?.identifier, second.identifier)
+        let automatic = AVSpeechUtterance(string: "Sample").voice?.identifier
+        XCTAssertEqual(restored.utterance(for: document, installed: installed, voiceOverride: "")?.voice?.identifier, automatic)
+        XCTAssertEqual(restored.utterance(for: document, installed: installed, voiceOverride: "removed.voice")?.voice?.identifier, automatic)
+        XCTAssertEqual(restored.selected(in: installed)?.identifier, first.identifier)
         let cleared = restored.settings(["action": "select", "voiceId": ""], installed: installed)
         XCTAssertEqual(cleared["selectedVoiceId"] as? String, "")
         XCTAssertNil(defaults.object(forKey: ReaderSpeechVoices.preferenceKey))
