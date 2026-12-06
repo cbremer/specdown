@@ -106,6 +106,9 @@ interface SpecdownDesktopBridge {
   askDiagramWalk?: (request: DiagramWalkInput & {requestId:string}) => Promise<DiagramWalkReply>;
   resetDiagramWalk?: (sessionId: string) => void;
 
+  listReaderVoices?: () => Promise<import('../platform/reader-voice.js').ReaderVoice[]>;
+  getReadingVoice?: () => string;
+  setReadingVoice?: (id: string) => Promise<boolean>;
   readerSpeech?: (command: import('../platform/speech.js').ReaderSpeechCommand) => Promise<boolean>;
   onReaderSpeechEvent?: (callback: (event: import('../platform/speech.js').ReaderSpeechEvent) => void) => () => void;
   isDesktop?: boolean;
@@ -116,6 +119,7 @@ interface SpecdownDesktopBridge {
   readBookmarkedFile?: (
     filePath: string
   ) => Promise<SpecdownFileOpenData | null>;
+  openAppIconPicker?: () => void;
   requestFileOpen?: () => void;
   requestOpenPath?: (filePath: string) => void;
   requestOpenFolder?: () => void;

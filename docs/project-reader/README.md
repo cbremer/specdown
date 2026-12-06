@@ -19,3 +19,4 @@ SpecDown’s shared viewer provides narration, source navigation, a Mermaid sequ
 | December 5, 2026 | [Session 11 · App Icon and Reading Voice in Settings](2026-12-05-tasks-session-11-ios-settings.md) |
 | December 5, 2026 | [Session 12 · App-wide reading voice in the header menu](2026-12-05-tasks-session-12-app-wide-voice.md) |
 | December 5, 2026 | [Session 13 · Explain keyboard dismissal and New conversation](2026-12-05-tasks-session-13-explain-keyboard-and-new-conversation.md) |
+| December 5, 2026 | [Session 14 · Desktop Reading Voice settings](2026-12-05-tasks-session-14-desktop-reading-voice.md) |

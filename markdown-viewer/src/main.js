@@ -133,6 +133,7 @@ import { setupAbout } from './features/about.js';
 import { setupBrandMoments } from './core/brand-moments.js';
 import { setupDragAndDrop } from './features/drag-drop.js';
 import { setupGlobalKeyboardShortcuts } from './features/keyboard.js';
+import { setupAppSettingsMenu } from './features/app-settings.js';
 import { setupIOSEventListeners } from './platform/ios-wiring.js';
 import {
   configureLanding,
@@ -437,6 +438,7 @@ function setupEventListeners() {
         presentButton.addEventListener('click', () => startPresentation());
     }
 
+    setupAppSettingsMenu();
     setupIOSEventListeners();
     hideIOSDeferredFeatures();
 
