@@ -1,0 +1,3 @@
+SpecDown opens without an account. Open the bundled Diagram Showcase in Preview. From the More menu, choose Read from here. Check the highlighted sentence, pause reading, then change speed and resume.
+
+Choose Explain. Select the opening passage as the source and ask “Which two file formats does the fullscreen explorer export?” On a device with Apple Intelligence available, open Sources to find SVG and PNG in the document. On iPhone or iPad, type and send a follow-up with the software keyboard visible. For a walkthrough that works independently of Apple Intelligence, choose the sample’s sequence diagram as the source and follow the numbered messages.

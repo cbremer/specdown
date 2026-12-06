@@ -151,6 +151,8 @@ historical checkpoints, before the Mac App Store launch.
 
 | Nov 16, 2026 | Tasks | [Session 100: iOS 1.0.4 bottom background](2026-11-16-tasks-session-100-ios-104-bottom-background.md) | Prepare and test the iPhone layout fix on the current release baseline. |
 | Nov 19, 2026 | Tasks | [Session 101: import release candidate](2026-11-19-tasks-session-101-import-release-candidate.md) | Production Word and PDF import, on-device OCR, Markdown editing and submission artwork. |
+| Dec 4, 2026 | Tasks | [Session 102 · Reader Store packet](2026-12-04-tasks-session-102-reader-store-packet.md) | Prepare the 1.0.6 release copy, TestFlight notes and Read Aloud and Explain gallery additions. |
+| Dec 5, 2026 | Tasks | [Session 103 · Production reader staging](2026-12-05-tasks-session-103-production-reader-staging.md) | Stage build 276 and refresh Read Aloud artwork, listing copy and review instructions. |
 
 **Google Sheet:** Launch Weekend execution tab (owner-private document; link omitted)
 

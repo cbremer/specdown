@@ -1,0 +1,3 @@
+Read Aloud highlights each sentence as it speaks. Start at a heading or select a passage, then pause or change speed. In Settings, preview the installed voices and choose one for all your documents.
+
+Ask Explain about a passage, check its sources, and ask a follow-up. On supported devices, answers are generated on-device from the open document. In a supported Mermaid flowchart, select a node and ask where a branch leads to see the path highlighted in the diagram.

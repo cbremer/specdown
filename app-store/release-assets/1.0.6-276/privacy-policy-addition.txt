@@ -1,0 +1,3 @@
+Read Aloud uses installed voices to speak your document. Your voice preference is saved in this copy of SpecDown and applies to every document you open.
+
+On supported Apple devices, Explain generates answers on your device using passages from the open document. SpecDown does not send your questions, document passages or answers to a search engine or an AI provider. If you choose to open a web document or a link, your device connects to that website.

@@ -1,0 +1,5 @@
+Read aloud and explore diagrams
+
+• Follow the highlighted sentence while SpecDown reads. Preview installed voices in Settings and save one for every document.
+• On supported Apple devices, ask about a passage, follow its citations, and continue the conversation. Explain uses the open document and generates answers on your device.
+• Select a node in a supported Mermaid flowchart to explore its connections, or step through a sequence diagram one message at a time.
