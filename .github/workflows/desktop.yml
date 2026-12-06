@@ -162,9 +162,33 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CSC_LINK" && test -n "$CSC_KEY_PASSWORD" && test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || { echo 'Signing configuration is incomplete; release stopped'; exit 1; }
-          npm run desktop:build -- --mac dmg zip --universal -c.mac.notarize=true --config.electronDist="$SPECDOWN_ELECTRON_DIST" --publish never
-          codesign --verify --deep --strict 'dist/mac-universal/Specdown Desktop.app'
-          spctl --assess --type execute 'dist/mac-universal/Specdown Desktop.app'
+          npm run desktop:build -- --mac dmg zip --universal --publish never \
+            --config.electronDist="$SPECDOWN_ELECTRON_DIST" -c.mac.notarize=true \
+            -c.dmg.sign=true -c.dmg.writeUpdateInfo=false \
+            -c.artifactBuildCompleted=./scripts/release-mac-downloads.js
+      - name: Verify signed Mac downloads and update metadata
+        if: ${{ !inputs.validate-only && matrix.platform == 'mac' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/release-mac-downloads.js
+          version=$(node -p "require('./package.json').version")
+          base="dist/Specdown-Desktop-$version-universal"
+          codesign --verify --strict "$base.dmg"
+          codesign --display --verbose=4 "$base.dmg" 2>&1 | grep '^Timestamp='
+          xcrun stapler validate "$base.dmg"
+          spctl --assess --type open --context context:primary-signature "$base.dmg"
+          scratch=$(mktemp -d "$RUNNER_TEMP/specdown-downloads.XXXXXX")
+          mkdir "$scratch/mount" "$scratch/zip"
+          ditto -x -k "$base.zip" "$scratch/zip"
+          hdiutil attach -readonly -nobrowse -mountpoint "$scratch/mount" "$base.dmg"
+          trap 'hdiutil detach "$scratch/mount"' EXIT
+          for location in dist/mac-universal "$scratch/zip" "$scratch/mount"; do
+            app="$location/Specdown Desktop.app"
+            codesign --verify --deep --strict "$app"
+            xcrun stapler validate "$app"
+            spctl --assess --type execute "$app"
+          done
       - name: Verify macOS icon and associations
         if: matrix.platform == 'mac'
         run: |
@@ -220,4 +244,4 @@ jobs:
           mapfile -d '' FILES < <(find artifacts -type f -print0)
           test "${#FILES[@]}" -gt 0
           gh release upload "$RELEASE_TAG" "${FILES[@]}" --clobber
-          gh release edit "$RELEASE_TAG" --draft=false
+          gh release edit "$RELEASE_TAG" --draft=false --latest

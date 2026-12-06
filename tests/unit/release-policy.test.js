@@ -297,6 +297,24 @@ describe('workflow account boundaries', () => {
     expect(publish.needs).toEqual(['provenance', 'build']);
     expect(publish.environment).toBe('desktop-release');
     expect(publish.if).toBe('${{ !inputs.validate-only }}');
+    const notarizeDmg = build.steps.find((step) =>
+      step.run?.includes(
+        '-c.artifactBuildCompleted=./scripts/release-mac-downloads.js'
+      )
+    );
+    expect(notarizeDmg.if).toBe(
+      "${{ !inputs.validate-only && matrix.platform == 'mac' }}"
+    );
+    expect(notarizeDmg.run).toContain(
+      '-c.dmg.sign=true -c.dmg.writeUpdateInfo=false'
+    );
+    const verifyDownloads = build.steps.find((step) =>
+      step.run?.includes('node scripts/release-mac-downloads.js')
+    );
+    expect(verifyDownloads.if).toBe(notarizeDmg.if);
+    expect(publish.steps.at(-1).run).toContain(
+      'gh release edit "$RELEASE_TAG" --draft=false --latest'
+    );
     expect(workflow('desktop.yml')).not.toMatch(
       /pending_deployments|review-pending-deployments|ADMIN_PAT/
     );
