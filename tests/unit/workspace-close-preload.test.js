@@ -5,7 +5,7 @@ const preloadSource = fs.readFileSync(
   path.join(__dirname, '../../desktop/preload.js'),
   'utf8'
 );
-function boot(url = 'file:///synthetic/index.html') {
+function boot(url = 'file:///synthetic/index.html', platform = 'darwin') {
   const ipcRenderer = { send: jest.fn(), on: jest.fn() };
   const contextBridge = { exposeInMainWorld: jest.fn() };
   vm.runInNewContext(preloadSource, {
@@ -13,7 +13,7 @@ function boot(url = 'file:///synthetic/index.html') {
     location: { href: url },
     process: {
       argv: ['--specdown-app-url=file:///synthetic/index.html'],
-      platform: 'darwin',
+      platform,
     },
     URL,
     module: { exports: {} },
@@ -77,13 +77,16 @@ test('untrusted page receives no workspace capability', () => {
 });
 test('reading menus receive the latest cold-start selection after the viewer is ready', () => {
   const { ipcRenderer, api } = boot();
-  const listener = (name) => ipcRenderer.on.mock.calls.find(([channel]) => channel === name)[1];
+  const listener = (name) =>
+    ipcRenderer.on.mock.calls.find(([channel]) => channel === name)[1];
   const token = '12345678-1234-1234-1234-123456789012';
   api.setReaderMenuState(true, false);
   api.setReaderMenuState(true, true);
   expect(ipcRenderer.send).not.toHaveBeenCalled();
   listener('workspace-ready')({}, { token });
-  expect(ipcRenderer.send.mock.calls).toEqual([['reader-menu-state', true, true, token]]);
+  expect(ipcRenderer.send.mock.calls).toEqual([
+    ['reader-menu-state', true, true, token],
+  ]);
   const callback = jest.fn();
   api.onReaderAction(callback);
   listener('trigger-reader-action')({}, 'read');
@@ -91,3 +94,31 @@ test('reading menus receive the latest cold-start selection after the viewer is 
   listener('trigger-reader-action')({}, 'unexpected');
   expect(callback.mock.calls).toEqual([['read'], ['explain']]);
 });
+
+test.each([
+  [
+    'darwin',
+    'native:com.apple.voice.super-compact.it-IT.Alice',
+    'native:com.apple.voice.compact.it-IT.Alice',
+  ],
+  [
+    'darwin',
+    'native:com.apple.voice.enhanced.it-IT.Alice',
+    'native:com.apple.voice.enhanced.it-IT.Alice',
+  ],
+  [
+    'linux',
+    'native:com.apple.voice.super-compact.it-IT.Alice',
+    'native:com.apple.voice.super-compact.it-IT.Alice',
+  ],
+])(
+  'restores %s voice preference %s with its installed picker identity',
+  (platform, stored, expected) => {
+    const { api, ipcRenderer } = boot(undefined, platform);
+    const ready = ipcRenderer.on.mock.calls.find(
+      ([channel]) => channel === 'workspace-ready'
+    )[1];
+    ready({}, { readingVoiceId: stored });
+    expect(api.getReadingVoice()).toEqual(expected);
+  }
+);

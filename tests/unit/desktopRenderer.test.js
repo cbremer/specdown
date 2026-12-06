@@ -66,6 +66,22 @@ describe('Desktop renderer integration', () => {
     expect(document.getElementById('reading-voice-automatic-help').textContent).not.toContain('iOS');
   });
 
+  it('lists installed voices when Linux reports a POSIX fallback language', async () => {
+    window.specdown.platform = 'linux';
+    const languages = jest.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'c']);
+    try {
+      document.getElementById('header-more-toggle').click();
+      document.getElementById('ios-app-settings-menu-item').click();
+      document.querySelector('#ios-settings-dialog [aria-label="Reading Voice"]').click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const choice = document.getElementById('reading-voice-choice');
+      expect(choice.disabled).toBe(false);
+      expect(choice.selectedOptions[0].textContent).toBe('Aaron');
+    } finally {
+      languages.mockRestore();
+    }
+  });
+
   it('uses native dialog on desktop when clicking Browse', () => {
     const browseButton = document.getElementById('browse-button');
     const fileInput = document.getElementById('file-input');
