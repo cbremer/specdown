@@ -6,7 +6,7 @@
 
 ## Anatomy, top to bottom
 
-1. **Scope** (`.sd-scope`): a picker button, "**Selection ·** Retry policy" (the kind in `text-secondary`), and **New conversation** beside it. A one-line preview of the scope text appears below the controls. The picker lists Selection (if there was one), the containing Section, any Code block or Diagram, and Whole document.
+1. **Scope** (`.sd-scope`): a picker button, "**Selection ·** Retry policy" (the kind in `text-secondary`), and a **+** button beside it. The button has a 44 × 44 touch target and uses “New conversation” for its accessible name and tooltip. A one-line preview of the scope text appears below the controls. The picker lists Selection (if there was one), the containing Section, any Code block or Diagram, and Whole document.
 2. **Thread** (`.sd-thread`, scrolls): answers as plain text on the rail ground, with no bubble. Questions are right-aligned `bg-tertiary` blocks at `radius-lg`. Under each answer, turn actions: Listen, Copy, and a document source count (`.sd-turn-action`).
 3. **Composer** (`.sd-composer`), anchored at the bottom: a labelled field "Ask a follow-up…" ("Ask a question…" in a new conversation), a 30px `accent-color` send button (44px on touch), and a disclosure line under it.
 
