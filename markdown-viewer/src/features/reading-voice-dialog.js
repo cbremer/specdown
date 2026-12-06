@@ -89,7 +89,8 @@ export function createReadingVoiceDialog(rate, onClose) {
   document.addEventListener('visibilitychange', onVisibility);
 
   // Group by the voice's installed language, keeping the user's preferred language first.
-  const display = new Intl.DisplayNames(navigator.languages, {
+  // On Linux Chromium can include the POSIX 'c' locale, which Intl rejects as a language tag.
+  const display = new Intl.DisplayNames(undefined, {
     type: 'language',
   });
   function load() {

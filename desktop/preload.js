@@ -38,6 +38,10 @@ let readerMenuState = null;
 if (isBundledViewerPage()) ipcRenderer.on('workspace-ready', (_event, info) => {
   workspacePageToken = typeof info?.token === 'string' && info.token.length === 36 ? info.token : null;
   readingVoiceId = typeof info?.readingVoiceId === 'string' ? info.readingVoiceId : '';
+  // Earlier Mac betas saved Apple's temporary super-compact identifier before the first preview.
+  if (process.platform === 'darwin') {
+    readingVoiceId = readingVoiceId.replace(/^native:com\.apple\.voice\.super-compact\./, 'native:com.apple.voice.compact.');
+  }
   if (workspacePageToken && readerMenuState) {
     ipcRenderer.send('reader-menu-state', ...readerMenuState, workspacePageToken);
   }
