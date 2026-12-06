@@ -1,4 +1,4 @@
-name: Reader desktop Beta candidates
+name: Reader desktop production candidates
 on:
   pull_request:
     branches: [codex/read-aloud-and-explain]
@@ -17,12 +17,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     env:
       APP_REVISION: 2b69de5fa0419ab647bca7624ea67fd231e3ce35
       RELEASE_VERSION: 0.0.236
-      CHANNEL: beta
-      BUILD_NUMBER: "275"
+      CHANNEL: production
+      BUILD_NUMBER: "276"
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -49,15 +49,43 @@ jobs:
           npm pkg set "specdownBuild=$BUILD_NUMBER" "specdownSourceRevision=$APP_REVISION"
           node scripts/sync-version.js
           npm run build
-          options=(--x64 --publish never --config electron-builder.beta.js --config.directories.output=out)
-          options+=('--config.nsis.artifactName=SpecDown-Desktop-Beta-Setup-${version}-275-${arch}.${ext}')
-          options+=('--config.linux.artifactName=SpecDown-Desktop-Beta-${version}-275-${arch}.${ext}')
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            npx --no-install electron-builder --win nsis "${options[@]}"
-          else
-            npx --no-install electron-builder --linux AppImage "${options[@]}"
-          fi
-      - name: Install and test the Windows Beta
+          options=(--publish never --config.directories.output=out)
+          case "$RUNNER_OS" in
+            Windows) npx --no-install electron-builder --win nsis --x64 "${options[@]}" ;;
+            Linux) npx --no-install electron-builder --linux AppImage --x64 "${options[@]}" ;;
+            macOS) npx --no-install electron-builder --mac dmg zip --universal "${options[@]}" ;;
+          esac
+      - name: Verify the universal direct Mac candidate
+        if: runner.os == 'macOS'
+        shell: bash
+        working-directory: app
+        run: |
+          app_path="out/mac-universal/Specdown Desktop.app"
+          helper="$app_path/Contents/Helpers/SpecDownReader"
+          lipo "$helper" -verify_arch arm64 x86_64
+          lipo "$app_path/Contents/MacOS/Specdown Desktop" -verify_arch arm64 x86_64
+          test "$(plutil -extract CFBundleIdentifier raw "$app_path/Contents/Info.plist")" = "com.specdown.desktop"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app_path/Contents/Info.plist")" = "$RELEASE_VERSION"
+          test -f "$app_path/Contents/Resources/app-update.yml"
+          node - "$helper" "$app_path/Contents/Resources/app.asar" <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const asar = await import('@electron/asar');
+            const meta = JSON.parse(asar.extractFile(process.argv[3], 'package.json'));
+            assert.equal(meta.version, process.env.RELEASE_VERSION);
+            assert.equal(meta.specdownBuild, process.env.BUILD_NUMBER);
+            assert.equal(meta.specdownSourceRevision, process.env.APP_REVISION);
+            assert.equal(meta.specdownChannel, undefined);
+            const result = JSON.parse(execFileSync(process.argv[2], [], {
+              input: JSON.stringify({action:'explainAvailable', data:{requestId:'prod.reader'}}) + '\n',
+              encoding:'utf8', timeout:20000
+            }));
+            assert.equal(result.requestId, 'prod.reader');
+            assert.equal(typeof result.result.available, 'boolean');
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+      - name: Install and test the Windows production candidate
         if: runner.os == 'Windows'
         shell: pwsh
         working-directory: app
@@ -80,7 +108,7 @@ jobs:
           pactl set-default-sink specdown_test
           espeak-ng --voices=en
           node -e 'require("./app/desktop/portable-speech").createPortableSpeech(()=>{}).listVoices().then(v=>{console.log("Host adapter voice count",v.length);if(!v.length) process.exitCode=1;})'
-      - name: Extract and test the Linux Beta
+      - name: Extract and test the Linux production candidate
         if: runner.os == 'Linux'
         shell: bash
         working-directory: app
@@ -91,10 +119,14 @@ jobs:
           xvfb-run -a node ../.github/scripts/check-reader-desktop-candidate.cjs "$root/AppRun" "$root/resources" "$image"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: SpecDown-${{ runner.os }}-beta-${{ env.RELEASE_VERSION }}-${{ env.BUILD_NUMBER }}-x64
+          name: SpecDown-${{ runner.os }}-production-${{ env.RELEASE_VERSION }}-${{ env.BUILD_NUMBER }}
           path: |
             app/out/*.AppImage
             app/out/*.exe
+            app/out/*.dmg
+            app/out/*.zip
+            app/out/*.blockmap
+            app/out/*latest*.yml
             app/candidate.json
           if-no-files-found: error
           retention-days: 30
