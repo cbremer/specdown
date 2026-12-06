@@ -67,6 +67,34 @@ describe('iOS renderer integration', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
+  it.each([
+    ['opening a citation', '.sd-cite'],
+    ['closing Explain', '.sd-rail-close'],
+  ])('releases the iOS composer before hiding the rail when %s', async (_, actionSelector) => {
+    state.activeTabId = 1;
+    const reader = document.getElementById('markdown-content');
+    reader.innerHTML = '<p>A sample passage.</p>';
+    global.explainAvailable = jest.fn(async () => true);
+    global.askExplain = jest.fn(async ({ excerpts }) => ({
+      text: 'A sample answer.',
+      sourceIds: [excerpts[0].id],
+    }));
+    openExplainRail();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const rail = document.getElementById('side-rail');
+    const composer = rail.querySelector('#explain-question');
+    const editingEnded = jest.fn(() => !rail.hidden && !rail.hasAttribute('inert'));
+    composer.addEventListener('blur', editingEnded);
+    composer.focus();
+    expect(document.activeElement).toBe(composer);
+    rail.querySelector(actionSelector).click();
+
+    expect(editingEnded).toHaveReturnedWith(true);
+    expect(activeSideRailTab()).toBeNull();
+    resetExplainRail();
+  });
+
   it('shows bundled sample actions on iOS', () => {
     const sampleSection = document.getElementById('ios-sample-section');
     expect(sampleSection.style.display).toBe('');

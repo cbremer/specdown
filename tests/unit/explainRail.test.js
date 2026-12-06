@@ -4,7 +4,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const rail = () => document.getElementById('explain-rail');
 const button = (label, container = rail()) =>
   [...container.querySelectorAll('button')].find(
-    (node) => node.textContent === label
+    (node) => (node.getAttribute('aria-label') || node.textContent) === label
   );
 const sendQuestion = (text) => {
   const input = document.getElementById('explain-question');
@@ -397,7 +397,11 @@ describe('Explain rail', () => {
     const signal = askExplain.mock.lastCall[1];
     const input = rail().querySelector('textarea');
     input.value = 'Unsent draft';
-    button('New conversation').click();
+    const start = button('New conversation');
+    expect(start.textContent).toBe('+');
+    expect(start.title).toBe('New conversation');
+    expect(start.closest('.sd-scope-controls')).not.toBeNull();
+    start.click();
     expect(signal.aborted).toBe(true);
     expect(activeSideRailTab()).toBe('explain');
     expect(picker.value).toBe(sameSource);

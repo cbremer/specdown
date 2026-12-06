@@ -359,6 +359,16 @@ export function closeSideRail(restore = true) {
   const previous = selectedRailTab;
   const rail = document.getElementById('side-rail');
   if (!previous || !rail) return;
+  // Let WebKit end the field's editing session while the field is still visible.
+  const focused = document.activeElement;
+  if (
+    isIOSNative &&
+    focused instanceof HTMLElement &&
+    rail.contains(focused) &&
+    focused.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+  ) {
+    focused.blur();
+  }
   selectedRailTab = null;
   releaseRailLayout?.();
   releaseRailLayout = null;

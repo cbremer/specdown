@@ -4188,8 +4188,12 @@ mark.search-highlight-current {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.sd-scope-controls .sd-turn-action {
-  flex-shrink: 0;
+.sd-scope-controls .sd-new-conversation {
+  flex: 0 0 var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0;
+  justify-content: center;
+  font-size: inherit;
 }
 .sd-scope-picker {
   display: flex;

@@ -100,9 +100,12 @@ function createExplainRail(scopes, panel, originalSelection, opener) {
   const preview = explainElement('div', 'sd-scope-preview');
   const scopeControls = explainElement('div', 'sd-scope-controls');
   const newConversationButton = explainButton(
-    'New conversation',
-    newConversation
+    '+',
+    newConversation,
+    'sd-turn-action sd-new-conversation'
   );
+  newConversationButton.title = 'New conversation';
+  newConversationButton.setAttribute('aria-label', newConversationButton.title);
   scopeControls.append(pickerField, newConversationButton);
   source.append(scopeControls, preview);
 
