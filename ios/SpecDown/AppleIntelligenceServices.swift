@@ -700,8 +700,8 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
         return synthesizer
     }()
     private var speaking: (utterance: AVSpeechUtterance, session: String, sentence: String)?
-    #if os(iOS)
     private let voices: ReaderSpeechVoices
+    #if os(iOS)
     private var pendingAudioRelease: DispatchWorkItem?
     #endif
     private let diagramWalk = DiagramWalkController()
@@ -711,9 +711,7 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
 
     init(defaults: UserDefaults = .standard, speechEvent: @escaping ([String: Any]) -> Void,
          explainResult: @escaping (String, [String: Any]) -> Void) {
-        #if os(iOS)
         voices = ReaderSpeechVoices(defaults: defaults)
-        #endif
         self.speechEvent = speechEvent
         self.explainResult = explainResult
         super.init()
@@ -736,18 +734,14 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
     }
     #endif
 
-    func speech(_ command: [String: Any]) {
+    func speech(_ command: [String: Any], voiceOverride: String? = nil) {
         guard let session = readerIdentifier(command["sessionId"]), let sentence = readerIdentifier(command["sentenceId"]),
               let action = command["action"] as? String else { return }
         if action == "stop" {
             if speaking?.session == session && speaking?.sentence == sentence { stopSpeech() }
             return
         }
-        #if os(iOS)
         guard action == "speak" || action == "preview" else { return }
-        #else
-        guard action == "speak" else { return }
-        #endif
         let installed = AVSpeechSynthesisVoice.speechVoices()
         guard !installed.isEmpty else {
             speechEvent(["type": "error", "reason": "no-voice", "sessionId": session, "sentenceId": sentence])
@@ -757,18 +751,10 @@ final class AppleReaderServices: NSObject, AVSpeechSynthesizerDelegate {
             speechEvent(["type": "error", "sessionId": session, "sentenceId": sentence])
             return
         }
-        #if os(iOS)
-        guard let utterance = voices.utterance(for: command, installed: installed) else {
+        guard let utterance = voices.utterance(for: command, installed: installed, voiceOverride: voiceOverride) else {
             speechEvent(["type": "error", "sessionId": session, "sentenceId": sentence])
             return
         }
-        #else
-        guard let text = command["text"] as? String, (1...500).contains(text.utf16.count) else {
-            speechEvent(["type": "error", "sessionId": session, "sentenceId": sentence])
-            return
-        }
-        let utterance = AVSpeechUtterance(string: text)
-        #endif
         stopSpeech()
         #if os(iOS)
         do {

@@ -166,6 +166,39 @@ describe.each([false, true])('startup delivery (MAS=%s)', (mas) => {
     await expect(invoke(event, {}, token)).resolves.toBe(false);
   });
 
+  test('desktop reading voice is saved per profile, restored to the next viewer and writable only by the live page', async () => {
+    wc.emit('did-finish-load');
+    stopLoading();
+    const ready = () =>
+      wc.mainFrame.send.mock.calls
+        .filter(([name]) => name === 'workspace-ready')
+        .at(-1)[1];
+    const change = electron.ipcMain.handle.mock.calls.find(
+      ([name]) => name === 'set-reading-voice'
+    )[1];
+    const event = { sender: wc, senderFrame: wc.mainFrame };
+    expect(ready().readingVoiceId).toBe('');
+    await expect(change(event, 'native:chosen', 'old-token')).resolves.toBe(
+      false
+    );
+    await expect(change(event, 'native:chosen', ready().token)).resolves.toBe(
+      true
+    );
+    const persisted = JSON.parse(
+      fs.readFileSync(path.join(root, 'specdown-state.json'))
+    );
+    expect(persisted.readingVoiceId).toBe('native:chosen');
+    navigation();
+    wc.emit('did-finish-load');
+    stopLoading();
+    expect(ready().readingVoiceId).toBe('native:chosen');
+    await expect(change(event, '', ready().token)).resolves.toBe(true);
+    expect(
+      JSON.parse(fs.readFileSync(path.join(root, 'specdown-state.json')))
+        .readingVoiceId
+    ).toBe('');
+  });
+
   test('successful finish waits for stop, restores once, and still requires strict ACK', () => {
     wc.emit('did-finish-load');
     wc.emit('did-stop-loading');

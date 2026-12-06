@@ -8,8 +8,8 @@ struct ReaderSpeechVoices {
     static let preferenceKey = "specdown.reader.voiceIdentifier"
     static let previewText = "This is how your document will sound in Read Aloud."
 
-    func selected(in installed: [AVSpeechSynthesisVoice]) -> AVSpeechSynthesisVoice? {
-        guard let id = defaults.string(forKey: Self.preferenceKey) else { return nil }
+    func selected(in installed: [AVSpeechSynthesisVoice], override voiceId: String? = nil) -> AVSpeechSynthesisVoice? {
+        guard let id = voiceId ?? defaults.string(forKey: Self.preferenceKey), !id.isEmpty else { return nil }
         return installed.first { $0.identifier == id }
     }
 
@@ -29,7 +29,11 @@ struct ReaderSpeechVoices {
         default:
             return ["error": "Unknown voice command."]
         }
-        let voices = installed.map { voice -> [String: String] in
+        return ["voices": Self.catalog(installed), "selectedVoiceId": selected(in: installed)?.identifier ?? ""]
+    }
+
+    static func catalog(_ installed: [AVSpeechSynthesisVoice]) -> [[String: String]] {
+        installed.map { voice in
             let quality: String
             switch voice.quality {
             case .premium: quality = "premium"
@@ -38,10 +42,10 @@ struct ReaderSpeechVoices {
             }
             return ["id": voice.identifier, "name": voice.name, "language": voice.language, "quality": quality]
         }
-        return ["voices": voices, "selectedVoiceId": selected(in: installed)?.identifier ?? ""]
     }
 
-    func utterance(for command: [String: Any], installed: [AVSpeechSynthesisVoice]) -> AVSpeechUtterance? {
+    func utterance(for command: [String: Any], installed: [AVSpeechSynthesisVoice],
+                   voiceOverride: String? = nil) -> AVSpeechUtterance? {
         switch command["action"] as? String {
         case "preview":
             guard let id = command["voiceId"] as? String else { return nil }
@@ -54,7 +58,7 @@ struct ReaderSpeechVoices {
         case "speak":
             guard let text = command["text"] as? String, (1...500).contains(text.utf16.count) else { return nil }
             let utterance = AVSpeechUtterance(string: text)
-            if let voice = selected(in: installed) { utterance.voice = voice }
+            if let voice = selected(in: installed, override: voiceOverride) { utterance.voice = voice }
             return utterance
         default:
             return nil

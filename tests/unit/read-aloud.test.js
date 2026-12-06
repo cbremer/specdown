@@ -253,6 +253,84 @@ test.each(['no voices', 'startup error', 'silent engine'])(
   }
 );
 
+test.each(['linux', 'win32'])(
+  'desktop %s saves an installed voice and routes preview independently',
+  async (platform) => {
+    const local = {
+      name: 'Web voice',
+      lang: 'en-US',
+      voiceURI: 'w',
+      localService: true,
+    };
+    const synth = browserVoice([
+      local,
+      { ...local, name: 'Cloud', voiceURI: 'r', localService: false },
+    ]);
+    const host = {
+      name: 'Host voice',
+      id: 'h',
+      language: 'en-US',
+      quality: 'default',
+    };
+    let saved = 'native:h';
+    const send = jest.fn(async () => true);
+    window.specdown = {
+      platform,
+      readerSpeech: send,
+      onReaderSpeechEvent: () => () => {},
+      listReaderVoices: async () => [host],
+      getReadingVoice: () => saved,
+      setReadingVoice: async (id) => {
+        saved = id;
+        return true;
+      },
+    };
+
+    const listing = await requestReaderVoices('list');
+    expect(listing.selectedVoiceId).toBe('native:h');
+    expect(listing.voices.map((v) => v.id)).toEqual(['native:h', 'web:w']);
+    const endPreview = previewReaderVoice('web:w', 1, () => {});
+    expect(synth.speak.mock.lastCall[0].voice).toBe(local);
+    expect(saved).toBe('native:h');
+    endPreview();
+
+    const item = {
+      text: 'Document one.',
+      sessionId: 's',
+      sentenceId: '1',
+      rate: 1,
+    };
+    let stop = speakReaderUtterance(item, () => {});
+    expect(send.mock.lastCall[0]).toMatchObject({
+      action: 'speak',
+      text: item.text,
+      voiceId: 'h',
+    });
+    stop();
+
+    await requestReaderVoices('select', 'web:w');
+    stop = speakReaderUtterance(
+      { ...item, text: 'A different document.' },
+      () => {}
+    );
+    expect(synth.speak.mock.lastCall[0].voice).toBe(local);
+    expect(synth.speak.mock.lastCall[0].text).toBe('A different document.');
+    stop();
+    const endHost = previewReaderVoice('native:h', 1, () => {});
+    expect(send.mock.lastCall[0]).toMatchObject({
+      action: 'preview',
+      voiceId: 'h',
+    });
+    endHost();
+    expect(saved).toBe('web:w');
+
+    await expect(requestReaderVoices('select', 'web:r')).rejects.toThrow();
+    expect(saved).toBe('web:w');
+    await requestReaderVoices('select', '');
+    expect(saved).toBe('');
+  }
+);
+
 test('bounded utterances retain Unicode across a very long sentence', () => {
   pane().textContent = 'z'.repeat(499) + '😀' + 'z'.repeat(800);
   const items = [...readAloudSentences(pane())];

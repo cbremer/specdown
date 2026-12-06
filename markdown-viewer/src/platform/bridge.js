@@ -45,6 +45,11 @@ export function bridgeDistribution() {
 
 // --- Commands (renderer → shell) -------------------------------------------
 
+/** Show the desktop shell's existing Dock or window icon choices. */
+export function bridgeOpenAppIconPicker() {
+  nativeBridge()?.openAppIconPicker?.();
+}
+
 /** Ask the shell to show its native file-open dialog. */
 export function bridgeRequestFileOpen() {
   nativeBridge()?.requestFileOpen?.();
@@ -251,6 +256,12 @@ export async function bridgeSaveMarkdown(request) { return await nativeBridge()?
 /** @param {()=>void} callback */
 export function bridgeOnEditorClose(callback) { nativeBridge()?.onEditorClose?.(callback); }
 export function bridgeCloseEditorWindow() { nativeBridge()?.closeEditorWindow?.(); }
+
+export function bridgeReaderVoiceSettings() {
+  const bridge = nativeBridge();
+  if (!bridge?.listReaderVoices || !bridge.getReadingVoice || !bridge.setReadingVoice) return null;
+  return { list: bridge.listReaderVoices, get: bridge.getReadingVoice, set: bridge.setReadingVoice };
+}
 
 /** The desktop preload exposes the installed host speech engine. */
 export function bridgeReaderSpeechAdapter() {

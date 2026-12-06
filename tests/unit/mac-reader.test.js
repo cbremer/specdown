@@ -256,6 +256,72 @@ test('relays only the specific missing-voice reason', () => {
   reader.dispose();
 });
 
+test('voice discovery is independent of Explain and requests fresh installed voices each time', async () => {
+  const { reader, processes } = fixture();
+  const check = reader.explainAvailable();
+  const first = reader.listVoices();
+  expect(reader.listVoices()).toBe(first);
+  const [child] = processes;
+  const [availability, catalog] = child.commands;
+  expect(catalog.action).toBe('listVoices');
+  const voice = {
+    id: 'com.apple.voice.Aaron',
+    name: 'Aaron',
+    language: 'en-US',
+    quality: 'default',
+  };
+  child.reply({
+    requestId: catalog.data.requestId,
+    result: { voices: [{ ...voice, extra: 123 }] },
+  });
+  child.reply({
+    requestId: availability.data.requestId,
+    result: { available: true },
+  });
+  await expect(first).resolves.toEqual([voice]);
+  await expect(check).resolves.toEqual({ available: true });
+  const fresh = reader.listVoices();
+  expect(child.commands.at(-1).data.requestId).not.toBe(catalog.data.requestId);
+  child.emit('close');
+  await expect(fresh).rejects.toThrow(/voices are unavailable/);
+  reader.dispose();
+});
+
+test('forwards selected narration and preview voices without accepting preview text', () => {
+  const { reader, processes } = fixture();
+  expect(reader.speech({ action: 'preview', ...ids })).toBe(false);
+  expect(
+    reader.speech({ action: 'preview', ...ids, voiceId: 'x'.repeat(513) })
+  ).toBe(false);
+  expect(
+    reader.speech({
+      action: 'preview',
+      ...ids,
+      voiceId: '',
+      text: 'Discard this.',
+      rate: 1,
+    })
+  ).toBe(true);
+  expect(processes[0].commands[0]).toEqual({
+    action: 'speech',
+    data: { action: 'preview', ...ids, voiceId: '', rate: 1 },
+  });
+  expect(
+    reader.speech({
+      action: 'speak',
+      ...ids,
+      voiceId: 'com.apple.voice.Aaron',
+      text: 'Read with Aaron.',
+    })
+  ).toBe(true);
+  expect(processes[0].commands[1].data).toMatchObject({
+    action: 'speak',
+    voiceId: 'com.apple.voice.Aaron',
+    text: 'Read with Aaron.',
+  });
+  reader.dispose();
+});
+
 test('a missing or broken helper reports failure and permits a fresh launch', async () => {
   const { reader, processes, emit } = fixture();
   const discovery = reader.explainAvailable();

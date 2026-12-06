@@ -1,4 +1,5 @@
 import { createSdModal } from '../core/modal.js';
+import { bridgeDesktopPlatform } from '../platform/bridge.js';
 import { trapFocus } from '../core/focus-trap.js';
 import { requestReaderVoices } from '../platform/reader-voice.js';
 import { previewReaderVoice } from '../platform/speech.js';
@@ -51,8 +52,17 @@ export function createReadingVoiceDialog(rate, onClose) {
   label.htmlFor = select.id;
   const automaticHelp = document.createElement('p');
   automaticHelp.id = 'reading-voice-automatic-help';
-  automaticHelp.textContent =
-    'Automatic uses the iOS reading voice. If you chose a Siri voice, iOS gives apps another voice in the same language.';
+  const platform = bridgeDesktopPlatform();
+  if (platform === 'darwin') {
+    automaticHelp.textContent =
+      'Automatic lets macOS choose the reading voice. It may sound different from Siri.';
+  } else if (platform) {
+    automaticHelp.textContent =
+      'Automatic chooses an installed reading voice for your language.';
+  } else {
+    automaticHelp.textContent =
+      'Automatic uses the iOS reading voice. If you chose a Siri voice, iOS gives apps another voice in the same language.';
+  }
   automaticHelp.hidden = true;
   function updateAutomaticHelp() {
     automaticHelp.hidden = select.value !== '';
@@ -118,10 +128,18 @@ export function createReadingVoiceDialog(rate, onClose) {
         select.value = selectedVoiceId;
         if (select.selectedIndex < 0) select.value = '';
         updateAutomaticHelp();
-        select.disabled = preview.disabled = use.disabled = !voices.length;
-        status.textContent = voices.length
-          ? ''
-          : 'Add a voice in Settings → Accessibility → Read & Speak → Voices.';
+        preview.disabled = !voices.length;
+        select.disabled = use.disabled = !voices.length && !platform;
+        if (voices.length) status.textContent = '';
+        else if (platform === 'linux')
+          status.textContent =
+            'Install eSpeak NG or a local speech voice, then reopen Reading Voice.';
+        else if (platform)
+          status.textContent =
+            'Add a reading voice in your system settings, then reopen Reading Voice.';
+        else
+          status.textContent =
+            'Add a voice in Settings → Accessibility → Read & Speak → Voices.';
       })
       .catch(() => {
         if (!closed)

@@ -23,8 +23,6 @@ import { openAnnotationPanel } from '../features/annotations.js';
 import { startPresentation } from '../features/presentation.js';
 import { openFileInfoSheet } from '../features/file-info.js';
 import { openSearch } from '../features/search.js';
-import { hasReaderVoicePicker } from './reader-voice.js';
-import { openIOSSettings } from '../features/ios-settings.js';
 import { prepareReaderMenu, readerActionsAvailable, readerMenuReadLabel, runReaderMenuAction } from '../features/reader-actions.js';
 import { requestIOSURLEntry } from './ios-url-entry.js';
 
@@ -33,19 +31,6 @@ const iosWiringEl = (/** @type {string} */ id) => document.getElementById(id);
 /** Bind every iOS chrome button. Safe to call on every surface (no-ops when
  * the elements are hidden; they exist in the shared index.html). */
 export function setupIOSEventListeners() {
-  const appSettings = iosWiringEl('ios-app-settings-menu-item');
-  const appMenu = iosWiringEl('header-more-menu');
-  const appMenuToggle = iosWiringEl('header-more-toggle');
-  if (hasReaderVoicePicker() && appSettings && appMenu && appMenuToggle) {
-    appSettings.hidden = false;
-    appMenuToggle.setAttribute('aria-label', 'App menu');
-    appSettings.addEventListener('click', (event) => {
-      event.stopPropagation();
-      appMenu.hidden = true;
-      appMenuToggle.setAttribute('aria-expanded', 'false');
-      openIOSSettings(appMenuToggle);
-    });
-  }
   iosWiringEl('ios-bookmark-button')?.addEventListener('click', () => { closeIOSActionSheet(); bookmarkCurrentFile(); });
   iosWiringEl('ios-bookmarks-button')?.addEventListener('click', () => { closeIOSActionSheet(); openBookmarks(); });
   // Find has no other entry point in the phone-style layout (the document
