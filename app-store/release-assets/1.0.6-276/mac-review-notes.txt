@@ -1,0 +1,9 @@
+No account or sample credentials are required.
+
+Open the bundled Diagram Showcase in Preview. In the top-right app menu, open Settings, then Reading Voice. Preview an installed voice, choose Use voice, and close Settings. From the document actions, choose Read from here. A sentence is highlighted while it is spoken. Pause or change the speed. Open the bundled Sample and start Read Aloud there to try the same saved voice.
+
+With Apple Intelligence available, choose Explain and select “1. Flowchart — system architecture” as the source. Ask “Which database handles a cache miss?” Then ask “What role does Postgres play in this flow?” Open a source citation to return to the document. The + button starts a new conversation. Questions, document text, and answers stay on the device. Explain uses Apple’s on-device Foundation Models and does not search the web.
+
+To try the diagram walkthrough, close Explain and select the “Cache hit?” node in the first flowchart. In the fullscreen diagram, use “Ask about this path” to ask “Where does the no branch go?” The diagram shows the connection to PostgreSQL. Read Aloud works with installed system voices even when Apple Intelligence is unavailable.
+
+On macOS, open the document toolbar’s More actions menu for Read from here and Explain. For generated answers, use macOS 26 or later on Apple silicon with Apple Intelligence enabled and the system model downloaded.
