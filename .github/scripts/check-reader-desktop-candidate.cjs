@@ -109,7 +109,8 @@ async function checkViewer(port) {
       const panel = document.getElementById('explain-rail');
       const picker = panel.querySelector('select');
       const source = picker.value;
-      const button = [...panel.querySelectorAll('button')].find(item => item.textContent === 'New conversation');
+      const button = panel.querySelector('button[aria-label="New conversation"]');
+      if (!button || button.textContent !== '+' || button.title !== 'New conversation') return false;
       if (button?.disabled || !button?.getClientRects().length) return false;
       button.click();
       return picker.value === source && picker === document.activeElement &&
