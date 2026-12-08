@@ -57,7 +57,7 @@ describe('Web landing showcase', () => {
       document
         .getElementById('landing-desktop')
         .querySelector('a.landing-download').href
-    ).toContain('github.com/cbremer/specdown/releases');
+    ).toBe('https://github.com/cbremer/specdown/releases');
   });
 
   it('does not pull in Mermaid on init when the host has no layout box', () => {
