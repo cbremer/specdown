@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://specdown.mosaicpando.com/sitemap.xml
