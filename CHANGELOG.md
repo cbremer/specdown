@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.0.236 — 2026-12-08
+
+- Publish SpecDown viewer discovery files and link the Markdown example (#492)
+
 ## v0.0.235 — 2026-11-21
 
 ### Features
