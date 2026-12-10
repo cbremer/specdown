@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.0.237 — 2026-12-10
+
+- Update SpecDown Web landing copy for coding-agent workflows
+- Open bundled samples from SpecDown Web links
+
 ## v0.0.236 — 2026-12-10
 
 ### Features
