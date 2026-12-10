@@ -1165,6 +1165,11 @@ body {
     transition: var(--transition-fast);
 }
 
+.drop-zone.web-showcase .landing-inline-link {
+    color: var(--accent-color);
+    text-underline-offset: 0.2em;
+}
+
 .drop-zone.web-showcase .landing-resource-links a {
     color: inherit;
     text-underline-offset: 0.2em;
