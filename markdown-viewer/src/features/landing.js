@@ -100,6 +100,15 @@ export async function openLandingBundledSample(sampleName) {
   }
 }
 
+/** Start opening a supported sample from a web link. */
+export function openLandingSampleLink() {
+  if (!isWebLandingSurface()) return false;
+  const sample = new URLSearchParams(window.location.search).get('sample');
+  if (sample === null || !LANDING_ALLOWED_SAMPLES.has(sample)) return false;
+  void openLandingBundledSample(sample);
+  return true;
+}
+
 /**
  * Render the canned Mermaid into `#landing-diagram`. Skipped when the host has
  * no layout box (jsdom) so init does not pull in the Mermaid engine under test.

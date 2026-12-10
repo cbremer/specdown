@@ -106,6 +106,27 @@ describe('Web landing showcase', () => {
     expect(state.tabs[0].rawMarkdown).toBe(markdown);
   });
 
+  it('opens the bundled showcase when the page loads from a sample link', async () => {
+    const markdown = '# Shared diagram showcase\n';
+    global.fetch.mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve(markdown),
+    });
+    window.history.replaceState({}, '', '?sample=diagram-showcase.md');
+    try {
+      loadHTML(document);
+      loadApp(document);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(state.tabs).toHaveLength(1);
+      expect(state.tabs[0].filename).toBe('diagram-showcase.md');
+      expect(state.tabs[0].rawMarkdown).toBe(markdown);
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it('rejects unknown sample names', async () => {
     global.fetch.mockClear();
     await openLandingBundledSample('../secret.md');

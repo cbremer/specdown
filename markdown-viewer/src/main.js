@@ -140,6 +140,7 @@ import {
   setupWebLanding,
   isLandingDropClickIgnored,
   openLandingBundledSample,
+  openLandingSampleLink,
 } from './features/landing.js';
 
 // ===========================
@@ -270,10 +271,10 @@ function init() {
     // Open .md/.markdown files launched via the OS "Open with" on an installed PWA.
     registerFileHandlerLaunchConsumer((/** @type {File} */ file) => handleFile(file));
     // Session restore (web only): reopen the last document on launch, unless a
-    // shared diagram link already opened something. The native shells manage
+    // diagram or sample link opens a document. The native shells manage
     // their own session, so they're excluded.
     if (!isDesktop && !isIOSNative && state.tabs.length === 0) {
-        restoreLastSession();
+        if (!openLandingSampleLink()) restoreLastSession();
     }
     if (isDesktop) {
         setupDesktopIPC();
