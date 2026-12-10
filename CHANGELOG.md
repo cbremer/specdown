@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.0.236 — 2026-12-10
+
+### Features
+
+- Add app-wide Reading Voice settings to desktop editions
+- Add opt-in web retrieval and cited on-device answers to Explain
+- Add Read Aloud and source-grounded Explain conversations across SpecDown
+
+### Bug Fixes
+
+- Resolve explicit branch follow-ups when on-device generation is unavailable
+- Fix on-device Explain citations for bundled diagram overviews
+
+### Other Changes
+
+- Notarize the final Mac disk image before generating updater metadata
+- Keep Mac voice choices through first preview and load Linux voice names
+- Release keyboard focus when leaving Explain and compact its new conversation control
+- Keep Reading Voice in the app header Settings menu
+- Bring App Icon and Reading Voice together in iOS Settings
+- Preview and remember Read Aloud voices on iPhone and iPad
+- Keep Explain follow-ups on the selected subject and remove the manual web picker
+- Limit diagram highlights to questions about graph relationships
+- Trace verified Mermaid paths from a tapped diagram node
+- Ground Explain follow-ups in the current topic and show web citations
+- Clear unchecked results when the reader edits a web lookup
+- Verify source text inside matching citation quotation marks
+- Preserve cited follow-up context and add New conversation to Explain
+- Remove the duplicate document title from the iPad reader
+- Check iPhone follow-ups against the visible keyboard bounds
+- Keep Explain follow-up controls visible on iPhone
+- Apply the shared Explain rail and Read Aloud playback design
+- Run reader citation and WebKit bridge tests on a disposable iPhone simulator
+- Publish SpecDown viewer discovery files and link the Markdown example (#492)
+
 ## v0.0.235 — 2026-11-21
 
 ### Features
