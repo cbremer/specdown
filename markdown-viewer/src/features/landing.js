@@ -31,7 +31,7 @@ const LANDING_ALLOWED_SAMPLES = new Set([
 const LANDING_MERMAID_SOURCE = `flowchart LR
   drop[Drop a spec] --> view[Read it]
   view --> zoom[Pan and zoom diagrams]
-  zoom --> present[Present the room]`;
+  zoom --> present[Present the diagram]`;
 
 const LANDING_CLICK_IGNORE_SELECTOR = [
   'a',
