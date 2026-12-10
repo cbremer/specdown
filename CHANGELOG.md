@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.0.237 — 2026-12-10
+
+- Open bundled samples from SpecDown Web links
+
 ## v0.0.236 — 2026-12-10
 
 ### Features
