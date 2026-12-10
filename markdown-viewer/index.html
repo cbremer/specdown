@@ -15,12 +15,12 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: specdown:; script-src 'self' 'unsafe-eval' file: specdown:; style-src 'self' 'unsafe-inline' file: specdown:; img-src 'self' data: blob: https: file: specdown: specdown-resource:; font-src 'self' data: file: specdown:; connect-src 'self' https: file: specdown:; object-src 'none'; base-uri 'self'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>SpecDown: A Markdown Viewer</title>
-    <meta name="description" content="Read Markdown specs, plans and Mermaid diagrams from your AI workflow. Desktop Live reload follows saved changes to open files.">
+    <meta name="description" content="Read the Markdown specs your coding agent writes. Explore interactive Mermaid diagrams, listen with Read Aloud, and present your design.">
     <link rel="canonical" href="https://specdown.mosaicpando.com/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="SpecDown">
     <meta property="og:title" content="SpecDown | Read Markdown specs and diagrams">
-    <meta property="og:description" content="Read Markdown specs, plans and Mermaid diagrams from your AI workflow. Desktop Live reload follows saved changes to open files.">
+    <meta property="og:description" content="Read the Markdown specs your coding agent writes. Explore interactive Mermaid diagrams, listen with Read Aloud, and present your design.">
     <meta property="og:url" content="https://specdown.mosaicpando.com/">
     <meta property="og:image" content="https://specdown.mosaicpando.com/og-image.png">
     <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
     <meta property="og:image:alt" content="SpecDown — Markdown viewer with interactive Mermaid diagrams">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="SpecDown | Read Markdown specs and diagrams">
-    <meta name="twitter:description" content="Read Markdown specs, plans and Mermaid diagrams from your AI workflow. Desktop Live reload follows saved changes to open files.">
+    <meta name="twitter:description" content="Read the Markdown specs your coding agent writes. Explore interactive Mermaid diagrams, listen with Read Aloud, and present your design.">
     <meta name="twitter:image" content="https://specdown.mosaicpando.com/og-image.png">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="styles.css">
@@ -93,8 +93,8 @@
                  dashed card so native empty-state layout stays the compact card. -->
             <div id="landing-hero" class="landing-hero landing-interactive" hidden>
                 <p class="landing-eyebrow"><span class="landing-signal" aria-hidden="true"></span> Markdown &amp; Mermaid reader</p>
-                <h2 class="landing-title">Read the specs, plans and diagrams your AI workflow produces.</h2>
-                <p class="landing-lede">SpecDown gives your Markdown a clean reading view, with formatted tables, highlighted code and interactive Mermaid diagrams right in the document.</p>
+                <h2 class="landing-title">Read the specs your coding agent writes.</h2>
+                <p class="landing-lede">Open Markdown specs, plans, and architecture docs in SpecDown. Jump to the section you need and explore interactive Mermaid diagrams right in the document.</p>
             </div>
             <div class="drop-zone-content">
                 <svg class="drop-zone-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -143,8 +143,8 @@
             <div id="landing-pillars" class="landing-pillars landing-interactive" hidden>
                 <article class="landing-pillar">
                     <p class="landing-kicker">Diagrams</p>
-                    <h3>Explore diagrams</h3>
-                    <p>Zoom, pan and expand Mermaid diagrams for a closer look. <a href="samples/diagram-showcase.md">View the Markdown example</a>.</p>
+                    <h3>Walk your team through the design</h3>
+                    <p>Zoom into a Mermaid diagram, then use Presentation Mode to step through the diagrams in the document. <a href="?sample=diagram-showcase.md">Try the diagram showcase</a>.</p>
                 </article>
                 <article class="landing-pillar">
                     <p class="landing-kicker">Files</p>
@@ -153,14 +153,14 @@
                 </article>
                 <article class="landing-pillar">
                     <p class="landing-kicker">Reading</p>
-                    <h3>Made for reading technical docs</h3>
-                    <p>Read specs, design docs, READMEs and notes with clean typography. Move between headings, find a term, or compare the Markdown source beside the rendered page.</p>
+                    <h3>Read or listen to a long spec</h3>
+                    <p>Jump between headings, compare the Markdown source with the rendered page, or use Read Aloud to listen and follow the highlighted sentence in supported browsers.</p>
                 </article>
             </div>
             <div id="landing-desktop" class="landing-desktop landing-interactive" hidden>
                 <p class="landing-kicker">Web, desktop &amp; mobile</p>
-                <h3>Follow your work as it changes</h3>
-                <p>Keep the desktop reader beside your editor or AI agent. When it saves changes to an open local Markdown file, SpecDown refreshes the document while Live reload is on. Click Live beside the filename to pause, or Paused to resume.</p>
+                <h3>Follow the latest draft on desktop</h3>
+                <p>Live Reload refreshes the open local document whenever your editor or coding agent saves it. Click Live beside the filename to pause, or Paused to resume.</p>
                 <h3>Get the desktop app</h3>
                 <p>Choose a direct desktop download for Mac, Windows or Linux. The macOS download is signed and notarized. Windows and Linux builds have received less testing than macOS.</p>
                 <p><a class="landing-download" href="https://github.com/cbremer/specdown/releases/latest" target="_blank" rel="noopener noreferrer">Download for macOS, Windows, or Linux</a></p>
