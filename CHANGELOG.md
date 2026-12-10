@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.0.237 — 2026-12-10
+
+- Align Support and Privacy links with the web app home
+- Link from SpecDown Web back to MosaicPando
+- Improve inline link contrast on the web landing page
+- Trim the web app installation copy
+- Remove desktop platform testing aside from web copy
+- Clarify the web home diagram and desktop download link
+- Update SpecDown Web landing copy for coding-agent workflows
+- Open bundled samples from SpecDown Web links
+
 ## v0.0.236 — 2026-12-10
 
 ### Features
