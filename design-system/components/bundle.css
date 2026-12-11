@@ -3555,3 +3555,21 @@ pre.scope-mark {
 #reader-voice-dialog .sd-button { min-height: var(--touch-target); }
 #reader-voice-dialog .reading-voice-use { background: var(--accent-color); color: var(--text-on-accent); }
 #reader-voice-dialog button:disabled { opacity: 0.55; }
+
+.sponsor-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-block: 1rem;
+    padding: .75rem 1rem;
+    border-radius: .75rem;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.sponsor-strip a {
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: .2em;
+}
+.sponsor-strip iframe { display: block; border: 0; }
