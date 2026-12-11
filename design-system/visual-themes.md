@@ -2,7 +2,7 @@
 
 Themes are the fun layer. They change the empty state (the drop zone and landing) and nothing else. Light/dark is a separate axis, so every theme ships both.
 
-Inline links in the web showcase use the active theme’s accent color.
+Inline links and the Support SpecDown disclosure in the web showcase use the active theme’s accent color.
 
 | Theme     | id          | Icon     | Ground (light / dark)                | Character                                                                                                                                       |
 | --------- | ----------- | -------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |

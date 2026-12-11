@@ -12,7 +12,7 @@
       img-src allow HTTPS for remote Markdown/images and retain self for local
       previews. Cleartext redirects are blocked before a request is sent.
     -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: specdown:; script-src 'self' 'unsafe-eval' file: specdown:; style-src 'self' 'unsafe-inline' file: specdown:; img-src 'self' data: blob: https: file: specdown: specdown-resource:; font-src 'self' data: file: specdown:; connect-src 'self' https: file: specdown:; object-src 'none'; base-uri 'self'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: specdown:; script-src 'self' 'unsafe-eval' file: specdown:; style-src 'self' 'unsafe-inline' file: specdown:; img-src 'self' data: blob: https: file: specdown: specdown-resource:; font-src 'self' data: file: specdown:; connect-src 'self' https: file: specdown:; frame-src 'self' file: specdown: https://github.com/sponsors/cbremer/card; object-src 'none'; base-uri 'self'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>SpecDown: A Markdown Viewer</title>
     <meta name="description" content="Read the Markdown specs your coding agent writes. Explore interactive Mermaid diagrams, listen with Read Aloud, and present your design.">
@@ -168,6 +168,11 @@
                 <p><a class="landing-download" href="https://apps.apple.com/app/specdown/id6822086808" target="_blank" rel="noopener noreferrer">Get SpecDown for iPhone and iPad</a></p>
                 <h3>Keep the web app close</h3>
                 <p>In a supported browser, install SpecDown as a web app or use Add to Home Screen for quick access. Online documents and remote images still need an internet connection.</p>
+                <details id="landing-sponsors" class="landing-sponsors">
+                    <summary>Support SpecDown</summary>
+                    <iframe title="Sponsor cbremer on GitHub" width="600" height="225" loading="lazy" referrerpolicy="no-referrer"></iframe>
+                    <p><a class="landing-inline-link" href="https://github.com/sponsors/cbremer" target="_blank" rel="noopener noreferrer">Sponsor on GitHub</a></p>
+                </details>
                 <p class="landing-resource-links"><a href="https://mosaicpando.com/">MosaicPando home</a> · <a href="support.html" target="_blank" rel="noopener noreferrer">Support</a> · <a href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a></p>
             </div>
             <div class="drop-zone-overlay">
