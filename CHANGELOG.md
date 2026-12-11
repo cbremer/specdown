@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.0.237 — 2026-12-11
+
+### Features
+
+- Add a GitHub Sponsors card to SpecDown Web
+- Enable GitHub Sponsors
+
+### Chores
+
+- **deps-dev:** bump cross-spawn from 7.0.6 to 7.1.2
+- **deps:** bump dompurify from 3.4.17 to 3.5.1
+- **deps:** bump mermaid from 12.3.0 to 12.4.1
+- **deps:** bump actions/setup-node from 7.1.0 to 7.2.0
+
+### Other Changes
+
+- Set the sponsor frame source through the element attribute
+- Remove the redundant sponsor heading and outer panel
+- Clarify web app installation heading
+- Fit the sponsor frame to its visible content
+- Show the full GitHub Sponsors card inline
+- Integrate the compact GitHub Sponsors button above the footer
+- Use a compact sponsor link in the footer
+- Keep the web app frame policy intact for the sponsor card
+- Feature desktop Live Reload on the web landing page
+- Align Support and Privacy links with the web app home
+- Link from SpecDown Web back to MosaicPando
+- Improve inline link contrast on the web landing page
+- Trim the web app installation copy
+- Remove desktop platform testing aside from web copy
+- Clarify the web home diagram and desktop download link
+- Update SpecDown Web landing copy for coding-agent workflows
+- Open bundled samples from SpecDown Web links
+
 ## v0.0.236 — 2026-12-10
 
 ### Features
