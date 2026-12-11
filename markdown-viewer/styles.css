@@ -4667,13 +4667,14 @@ pre.scope-mark {
 }
 
 .sponsor-strip {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    justify-items: start;
+    width: min(100%, 600px);
+    box-sizing: border-box;
     align-items: center;
-    justify-content: space-between;
     gap: .5rem 1rem;
-    margin-block: 1rem;
-    padding: .75rem 1rem;
+    margin: 1.5rem auto;
+    padding: .75rem;
     border-radius: .75rem;
     background: color-mix(in srgb, currentColor 6%, transparent);
 }
@@ -4682,4 +4683,4 @@ pre.scope-mark {
     font-weight: 600;
     text-underline-offset: .2em;
 }
-.sponsor-strip iframe { display: block; border: 0; }
+.sponsor-strip iframe { display: block; width: 100%; min-width: 0; border: 0; }

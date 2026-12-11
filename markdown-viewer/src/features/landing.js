@@ -131,8 +131,8 @@ export async function renderLandingMermaidDiagram(force) {
 /** Reveal showcase sections and kick off the live diagram (web only). */
 export function setupWebLanding() {
   if (!isWebLandingSurface()) return;
-  const sponsorButton = landingEl('landing-sponsor-button');
-  if (sponsorButton && !sponsorButton.hasAttribute('src')) sponsorButton.src = 'sponsor-button.html';
+  const sponsorCard = landingEl('landing-sponsor-card');
+  if (sponsorCard && !sponsorCard.hasAttribute('src')) sponsorCard.src = 'sponsor-card.html';
   const dropZone = landingEl('drop-zone');
   if (dropZone) dropZone.classList.add('web-showcase');
   for (const id of LANDING_SECTION_IDS) {
