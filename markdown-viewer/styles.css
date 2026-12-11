@@ -4667,6 +4667,7 @@ pre.scope-mark {
 }
 
 .sponsor-strip {
+    container-type: inline-size;
     display: grid;
     justify-items: start;
     width: min(100%, 600px);
@@ -4684,3 +4685,10 @@ pre.scope-mark {
     text-underline-offset: .2em;
 }
 .sponsor-strip iframe { display: block; width: 100%; min-width: 0; border: 0; }
+
+@container (max-width: 34rem) {
+    .sponsor-strip iframe { height: 108px; }
+}
+@container (max-width: 23rem) {
+    .sponsor-strip iframe { height: 160px; }
+}
