@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.0.237 — 2026-12-11
+
+### Features
+
+- Enable GitHub Sponsors
+
+### Chores
+
+- **deps:** bump dompurify from 3.4.17 to 3.5.1
+- **deps:** bump mermaid from 12.3.0 to 12.4.1
+- **deps:** bump actions/setup-node from 7.1.0 to 7.2.0
+
+### Other Changes
+
+- Feature desktop Live Reload on the web landing page
+- Align Support and Privacy links with the web app home
+- Link from SpecDown Web back to MosaicPando
+- Improve inline link contrast on the web landing page
+- Trim the web app installation copy
+- Remove desktop platform testing aside from web copy
+- Clarify the web home diagram and desktop download link
+- Update SpecDown Web landing copy for coding-agent workflows
+- Open bundled samples from SpecDown Web links
+
 ## v0.0.236 — 2026-12-10
 
 ### Features
