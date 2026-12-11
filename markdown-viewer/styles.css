@@ -4665,3 +4665,21 @@ pre.scope-mark {
     .diagram-walk-short .diagram-walk-answer { max-height: 3em; }
     .diagram-walk-short .diagram-walk-actions button { padding: var(--space-1); }
 }
+
+.sponsor-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-block: 1rem;
+    padding: .75rem 1rem;
+    border-radius: .75rem;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.sponsor-strip a {
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: .2em;
+}
+.sponsor-strip iframe { display: block; border: 0; }
