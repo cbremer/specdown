@@ -137,5 +137,11 @@ export function setupWebLanding() {
     const node = landingEl(id);
     if (node) node.hidden = false;
   }
+  const sponsors = landingEl('landing-sponsors');
+  sponsors?.addEventListener('toggle', () => {
+    if (!sponsors.hasAttribute('open')) return;
+    const card = sponsors.querySelector('iframe:not([src])');
+    card?.setAttribute('src', 'https://github.com/sponsors/cbremer/card');
+  });
   void renderLandingMermaidDiagram();
 }
