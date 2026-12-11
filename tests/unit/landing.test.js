@@ -91,7 +91,7 @@ describe('Web landing showcase', () => {
     sponsors.open = true;
     sponsors.dispatchEvent(new Event('toggle'));
     expect(card.getAttribute('src')).toBe(
-      'https://github.com/sponsors/cbremer/card'
+      'sponsor-card.html'
     );
   });
 
