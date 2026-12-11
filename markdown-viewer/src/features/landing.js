@@ -141,7 +141,7 @@ export function setupWebLanding() {
   sponsors?.addEventListener('toggle', () => {
     if (!sponsors.hasAttribute('open')) return;
     const card = sponsors.querySelector('iframe:not([src])');
-    card?.setAttribute('src', 'https://github.com/sponsors/cbremer/card');
+    card?.setAttribute('src', 'sponsor-card.html');
   });
   void renderLandingMermaidDiagram();
 }
