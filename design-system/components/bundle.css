@@ -797,22 +797,6 @@
   text-underline-offset: 0.2em;
 }
 
-.drop-zone.web-showcase .landing-sponsors {
-  margin-block: var(--space-4);
-}
-
-.drop-zone.web-showcase .landing-sponsors summary {
-  color: var(--accent-color);
-  cursor: pointer;
-}
-
-.drop-zone.web-showcase .landing-sponsors iframe {
-  display: block;
-  width: min(100%, 600px);
-  margin: var(--space-3) auto;
-  border: 0;
-}
-
 .drop-zone.web-showcase .landing-resource-links a {
   color: inherit;
   text-underline-offset: 0.2em;

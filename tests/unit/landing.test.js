@@ -80,21 +80,6 @@ describe('Web landing showcase', () => {
     ).not.toBeNull();
   });
 
-  it('loads the GitHub Sponsors card only when the disclosure opens', () => {
-    const sponsors = document.getElementById('landing-sponsors');
-    const card = sponsors.querySelector('iframe');
-    expect(card.hasAttribute('src')).toBe(false);
-
-    sponsors.dispatchEvent(new Event('toggle'));
-    expect(card.hasAttribute('src')).toBe(false);
-
-    sponsors.open = true;
-    sponsors.dispatchEvent(new Event('toggle'));
-    expect(card.getAttribute('src')).toBe(
-      'sponsor-card.html'
-    );
-  });
-
   it('opens the bundled diagram showcase via fetch on web', async () => {
     const markdown = '# Diagram showcase\n';
     global.fetch.mockImplementation((url) => {
