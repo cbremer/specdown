@@ -132,7 +132,7 @@ export async function renderLandingMermaidDiagram(force) {
 export function setupWebLanding() {
   if (!isWebLandingSurface()) return;
   const sponsorCard = landingEl('landing-sponsor-card');
-  if (sponsorCard && !sponsorCard.hasAttribute('src')) sponsorCard.src = 'sponsor-card.html';
+  if (sponsorCard && !sponsorCard.hasAttribute('src')) sponsorCard.setAttribute('src', 'sponsor-card.html');
   const dropZone = landingEl('drop-zone');
   if (dropZone) dropZone.classList.add('web-showcase');
   for (const id of LANDING_SECTION_IDS) {
