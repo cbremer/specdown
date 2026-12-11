@@ -4668,21 +4668,8 @@ pre.scope-mark {
 
 .sponsor-strip {
     container-type: inline-size;
-    display: grid;
-    justify-items: start;
     width: min(100%, 600px);
-    box-sizing: border-box;
-    align-items: center;
-    gap: .5rem 1rem;
-    margin: 1.5rem auto;
-    padding: .75rem;
-    border-radius: .75rem;
-    background: color-mix(in srgb, currentColor 6%, transparent);
-}
-.sponsor-strip a {
-    color: inherit;
-    font-weight: 600;
-    text-underline-offset: .2em;
+    margin: 1rem auto;
 }
 .sponsor-strip iframe { display: block; width: 100%; min-width: 0; border: 0; }
 
