@@ -4674,8 +4674,11 @@ pre.scope-mark {
 .sponsor-strip iframe { display: block; width: 100%; min-width: 0; border: 0; }
 
 @container (max-width: 34rem) {
-    .sponsor-strip iframe { height: 108px; }
+    .sponsor-strip iframe { height: 152px; }
 }
 @container (max-width: 23rem) {
-    .sponsor-strip iframe { height: 160px; }
+    .sponsor-strip iframe { height: 216px; }
+}
+@container (max-width: 19rem) {
+    .sponsor-strip iframe { height: 280px; }
 }
