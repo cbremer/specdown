@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.0.238 — 2026-12-12
+
+- Give the sponsor profile rounded corners, avatar spacing and automatic height
+- Allow the GitHub Sponsors bio to wrap on smaller screens
+
 ## v0.0.237 — 2026-12-11
 
 ### Features
