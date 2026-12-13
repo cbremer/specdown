@@ -4704,9 +4704,10 @@ pre.scope-mark {
     font-weight: 600;
     text-decoration: none;
 }
-.sponsor-strip a span {
+.sponsor-strip a [aria-hidden="true"] {
     color: #e05292;
     font-size: 1.4em;
     line-height: 1;
 }
-.sponsor-strip a:hover { text-decoration: underline; }
+.sponsor-strip a:hover { text-decoration: none; }
+.sponsor-strip a:is(:hover, :focus-visible) .sponsor-label { text-decoration: underline; }
