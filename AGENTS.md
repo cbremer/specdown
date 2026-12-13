@@ -153,6 +153,12 @@ When starting a new session, **add a tasks file** with the next session number a
 
 ## Design system
 
+The sponsor cards use local HTML. When the GitHub Sponsors bio changes,
+sync the text in `markdown-viewer/index.html` and the MosaicPando homepage
+(`cbremer/domain-coming-soon`, `public/mosaicpando.com/index.html`).
+Check both cards at narrow widths in light and dark mode. The bio should
+wrap fully and only the Sponsor label should underline on hover or focus.
+
 `design-system/` is the source of truth for SpecDown's UI on every surface (web, desktop, Mac App Store, iOS, iPadOS).
 
 - **Before UI work**, read `design-system/README.md`, then the relevant section (`native-platforms.md`, `visual-themes.md`) or `components/<Name>/README.md`.

@@ -1,12 +1,11 @@
 # SpecDown
 
-Read the specs, plans and diagrams your AI workflow produces. SpecDown gives
-your Markdown a clean reading view, with formatted tables, highlighted code and
-**interactive Mermaid diagrams** right in the document. Read technical specs,
-design docs, READMEs and notes with clean typography, and zoom, pan or expand
-diagrams for a closer look.
+SpecDown is a Markdown reader for people who work with AI coding agents.
+Open a plan beside your editor and follow each save with **Live Reload** on
+desktop. Zoom in on a branch of a Mermaid diagram, walk your team through it
+in **Presentation Mode**, or listen to a long spec with **Read Aloud**.
 
-SpecDown has four app platforms: **Mac desktop (direct download), Mac App Store, iPadOS, and iOS**. They share a viewer that is also available on the web and in Windows and Linux desktop downloads.
+[Open the web app](https://specdown.mosaicpando.com/) · [Explore a sample diagram](https://specdown.mosaicpando.com/?sample=diagram-showcase.md) · [Sponsor SpecDown on GitHub](https://github.com/sponsors/cbremer)
 
 - 🌐 **Web** — runs on GitHub Pages, installable as a PWA
 - 🖥️ **Desktop downloads** — Electron app, signed & notarized on macOS
@@ -192,8 +191,7 @@ Download the latest installer from the **[Releases page](https://github.com/cbre
 | Windows | `Specdown-Desktop-Setup-<version>.exe` | NSIS installer |
 | Linux | `Specdown-Desktop-<version>.AppImage` | mark executable, then run |
 
-**Testing coverage:** Windows and Linux builds have received less testing than
-macOS builds. Please [report platform-specific issues on GitHub](https://github.com/cbremer/specdown/issues).
+Please [report platform-specific issues on GitHub](https://github.com/cbremer/specdown/issues).
 
 On macOS, open the DMG, drag **Specdown Desktop** to Applications, and launch.
 The direct-download macOS release uses Developer ID signing and Apple notarization.
