@@ -146,7 +146,7 @@ import {
 // ===========================
 // Constants
 // ===========================
-const APP_VERSION = '0.0.238';
+const APP_VERSION = '0.0.239';
 const SOURCE_REPO = 'cbremer/specdown';
 const SOURCE_REPO_URL = 'https://github.com/' + SOURCE_REPO;
 
