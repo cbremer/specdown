@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.0.239 — 2026-12-15
+
+### Chores
+
+- **deps:** bump marked from 18.1.3 to 18.4.1
+
+### Other Changes
+
+- Update dev dependencies with verified Electron checksums (ZIL-290)
+
 ## v0.0.238 — 2026-12-15
 
 ### Bug Fixes
