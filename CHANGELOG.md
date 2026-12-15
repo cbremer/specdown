@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.0.239 — 2026-12-15
+
+- Update dev dependencies with verified Electron checksums (ZIL-290)
+
 ## v0.0.238 — 2026-12-15
 
 ### Bug Fixes
