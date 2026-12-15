@@ -46,18 +46,18 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@tesseract.js-data/eng": "1.0.0",
-    "electron": "45.2.3",
+    "electron": "45.7.0",
     "electron-builder": "^26.8.1",
-    "eslint": "10.14.0",
-    "eslint-config-prettier": "10.1.8",
-    "globals": "17.14.0",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
     "jest": "30.5.2",
     "jest-environment-jsdom": "30.5.2",
     "pdfjs-dist": "6.5.438",
-    "prettier": "3.9.10",
+    "prettier": "3.10.2",
     "tesseract.js": "7.0.0",
     "typescript": "^7.0.2",
-    "vite": "8.3.7"
+    "vite": "8.4.2"
   },
   "engines": {
     "node": ">=22.22.0"
@@ -101,14 +101,14 @@
     "afterAllArtifactBuild": "./scripts/retain-electron-build.js",
     "electronDownload": {
       "checksums": {
-        "electron-v45.2.3-darwin-arm64.zip": "4d7c429064087a47b855d9bd06c76ead4819b7f02b385de232d4a5c37ecef55f",
-        "electron-v45.2.3-darwin-x64.zip": "d87323533cc8750ef177e5b48058f7a8b381f677d4e103cc63360006c08829c2",
-        "electron-v45.2.3-linux-arm64.zip": "397c060fd9da99ab72b78787d65545b432fcadf13ef6c96658e4f525692aae0f",
-        "electron-v45.2.3-linux-x64.zip": "a87fe741f6d121285117e574da6c9a2e65210d410123bbc04713b099add0263b",
-        "electron-v45.2.3-mas-arm64.zip": "76bf57029ad822866775d5e88c57d53fb1460fb9e1f38424d606ff755d6c219c",
-        "electron-v45.2.3-mas-x64.zip": "50b590fe1538e8f45f85b94d512f5e4e0e8fc20e8e4b437d9d1808d84ce05f5f",
-        "electron-v45.2.3-win32-arm64.zip": "f664bd7a4adfc45ac237a6f5fbf6c8e041b71b174466e9cb6fc9416c918e249d",
-        "electron-v45.2.3-win32-x64.zip": "489cd061908e697394b004298bf5ffd345c935d10e8ca197ba819f019ab2dec0"
+        "electron-v45.7.0-darwin-arm64.zip": "6ccded869a1211225ae94258a0988429fe02aedbdafd979e09fb91c9445a01b3",
+        "electron-v45.7.0-darwin-x64.zip": "1c1610dd4f2176690ad8b89a4db62f1beef155c05db372bd5c5c4493f5bc3091",
+        "electron-v45.7.0-linux-arm64.zip": "34f0aa414768e9703a00dc64fcd9e318ed4a65fa182e4ccac5e6b2e86c1121a8",
+        "electron-v45.7.0-linux-x64.zip": "12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d",
+        "electron-v45.7.0-mas-arm64.zip": "7e806cb3bee8651ef25b669f16b0d500d714acfcf6a8e29d03725aac9127ea91",
+        "electron-v45.7.0-mas-x64.zip": "a098f8738aee7b6692bb38b383e90c70e531e7e4f389723203dfdc6a56e31a4c",
+        "electron-v45.7.0-win32-arm64.zip": "b4756526bc623e05e30449d5b514f7bd80e4b0c9179bffd0ef3898d88b6f3c4f",
+        "electron-v45.7.0-win32-x64.zip": "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82"
       }
     },
     "appId": "com.specdown.desktop",
