@@ -95,8 +95,9 @@ specdown/
 - Preserve ignored private originals. Never use `git add -f`, broad recursive
   copies, or a repository-root web server to publish them. Git ignore rules are
   accidental-staging protection, not access control or history removal.
-- Use `npm run dev -- --host 127.0.0.1` for local work. Vite's configured
-  `host: true` otherwise listens on all interfaces. LAN testing must be deliberate.
+- Use `npm run dev` for local work. Vite binds to 127.0.0.1 by default.
+  For deliberate LAN testing on a trusted network, explicitly choose a host
+  with `--host <LAN-IP>`, and stop the server after testing.
   Serve the built viewer directory rather than the repository root.
 - Do not print secrets, base64 key material, signed URLs, private contacts or
   private recovery paths in reports. Report locations and redacted classifications.
@@ -351,7 +352,7 @@ context: `docs/project-modernization/2026-06-19-retrospective-handoff.md` and th
 
 | Service | How to run | Notes |
 |---------|-----------|-------|
-| Web app (dev) | `npm run dev -- --host 127.0.0.1` | Local-only Vite on port 5179 (not 5173); default config otherwise allows LAN access |
+| Web app (dev) | `npm run dev -- --host 127.0.0.1` | Local-only Vite on port 5179 (not 5173); LAN access requires an explicit host override |
 | Web app (build) | `npm run build` | Vite build → `markdown-viewer/dist/`; `npm run preview` serves it |
 | Tests | `npm test` | Jest with jsdom; use current results rather than historical counts/timing |
 | Lint | `npm run lint` | ESLint flat config (`eslint.config.js`); must be clean |
