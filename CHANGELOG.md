@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.0.238 — 2026-12-15
+
+### Bug Fixes
+
+- Patch Vite and default dev to localhost (ZIL-272) (#520)
+
+### Other Changes
+
+- Refresh the README and document sponsor card maintenance
+- Underline only the Sponsor label on hover and keyboard focus
+- Give the sponsor profile rounded corners, avatar spacing and automatic height
+- Allow the GitHub Sponsors bio to wrap on smaller screens
+
 ## v0.0.237 — 2026-12-11
 
 ### Features
