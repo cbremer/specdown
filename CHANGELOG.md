@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.240 — 2026-12-20
+
+### Chores
+
+- **deps:** bump actions/upload-pages-artifact from 5.0.0 to 5.0.1
+
 ## v0.0.239 — 2026-12-15
 
 ### Chores
