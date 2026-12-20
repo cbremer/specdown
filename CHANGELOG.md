@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.0.240 — 2026-12-20
+
+### Chores
+
+- **deps:** bump chokidar from 6.0.0 to 6.0.1
+- **deps:** bump marked from 18.4.1 to 18.4.2
+- **deps:** bump highlight.js from 11.12.0 to 11.13.0
+- **deps-dev:** bump the dev-dependencies group with 2 updates
+- **deps:** bump actions/upload-pages-artifact from 5.0.0 to 5.0.1
+
 ## v0.0.239 — 2026-12-15
 
 ### Chores
