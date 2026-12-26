@@ -198,7 +198,7 @@
     "electron-updater": "^6.8.11",
     "fflate": "0.8.4",
     "highlight.js": "11.13.0",
-    "marked": "^18.4.2",
+    "marked": "^18.4.4",
     "mermaid": "12.4.1"
   }
 }
